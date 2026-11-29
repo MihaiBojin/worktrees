@@ -283,7 +283,9 @@ rules that apply to them.
 The [agent plugin](plugin/README.md) provides six skills for Claude Code
 and Codex. They update branches through conflicts, inspect checks, maintain
 pull request descriptions, ship changes through merge, prune approved
-worktrees and configure permissions.
+worktrees and configure permissions. In repositories that opt into
+`after-merge`, shipping includes the exact signed tags for version changes
+in confirmed merges. See the [shipping guide](plugin/README.md#ship-it).
 
 Install the plugin from the `mihaibojin` marketplace as its README
 describes, then run `gw preflight` inside each repository. The

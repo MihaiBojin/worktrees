@@ -7,7 +7,7 @@ writes them.
 
 Each rule matches a command's prefix, so a rule for `gw push` also admits a
 trailing `--replace`. The skill never writes that flag, or `--force`, and
-`tests/test_plugin.py` checks its commands. Every push goes through
+`tests/test_plugin.py` checks its commands. Every branch push goes through
 `gw push`, which refuses one that would delete a commit only the remote
 holds or bring back commits the head branch merged, and every rebase
 through `gw fast-forward`. Both clients deny direct `git rebase`,
@@ -29,6 +29,26 @@ With `--update=merge`, the skill needs `gw update --json` and
 `gw update --continue --json` to merge the review target and commit a
 resolved conflict. It publishes through `gw push --ff-only --json`.
 Aborting an update requires the user to authorize that action separately.
+
+## Exact release tags
+
+A review that changes a project version on the release branch under
+`after-merge` also needs permission
+to run the installed release helper's `publish --commit` command. Read
+the installed `release:tag` skill to locate its helper. Run
+`node 'HELPER' permissions codex` or `node 'HELPER' permissions claude`
+with its absolute path to see the literal publisher rule. In Codex,
+validate the exact command against the active rules with
+`codex execpolicy check`. In Claude Code, check the literal publisher
+permission against the active allow and deny rules. Confirm that client,
+user and repository policy permit signing and publishing these exact
+tags. An allowed wrapper cannot override a prohibition on tag publication.
+
+A missing permission blocks an opted-in release merge. The user can invoke
+`release:preflight` explicitly to review the installed helper's scoped rule
+and approve installation. Ship-it never edits permissions or adds a general
+Node or Git push allowance. Keep the client's raw push denials in effect.
+Recheck the literal path after a release plugin update.
 
 ## Claude Code
 

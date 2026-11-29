@@ -64,13 +64,16 @@ stack linking and a finished parent. Keep this choice for the entire run.
 A client rule denying raw `git rebase` applies to that command. Check
 authorization for `gw fast-forward` independently. Select merge mode
 when the user explicitly requires updates that preserve branch history.
-`--hold-merge` does everything below except the merge.
+`--hold-merge` holds both the merge and release publication.
 
 The user invoking this skill approves every step below for what it ships.
 For this checkout's change, that is the branch, the commits, the pushes,
 the review and its description, the CI fixes and the merge, and the same
 for each named branch. For each named review, it is the fixes pushed to its
-branch, its description and its merge. It approves nothing else: no other branch or review, no removal, no
+branch, its description and its merge. In a repository that declares
+`release.tagging: after-merge`, shipping includes exact signed version tags
+for the confirmed release commits this run lands. Older missing releases and
+floating tags need separate authorization. The invocation approves no other branch or review, no removal, no
 admin bypass, no deleted branch, no disabled check. Do not ask for routine
 steps. Where a skill this one follows would ask the user, take the safe
 default below or stop and report.
@@ -237,8 +240,9 @@ with these defaults in place of its questions:
 - A refusal: stop and report stderr as it is. Never set `WORKTREES_OFFLINE`.
 
 A `rotated` result with `carried` 0 and nothing left uncommitted means the
-change is already merged: report the merged review and stop. Otherwise the
-branch to ship is the one checked out now.
+change is already merged. Report that review. When resuming its publication,
+verify the saved review through step 9's forge readback and continue at step 10.
+Otherwise stop. For other results, ship the branch checked out now.
 
 A `retargeted`, a `pushed` and a `rescued` in the result are rows for the
 record. `rescued.url` is a review the command opened for commits the merged
@@ -328,8 +332,10 @@ gw ci-checks NUMBER --json
 ```
 
 [The ci-checks skill](../ci-checks/SKILL.md) explains the snapshot. A
-closed or merged `pr.state` ends a named review's run: report it. A draft is
-the user's to mark ready: report it and go on to the next. A named review
+closed `pr.state` ends that review's run. For a merged review named in a
+resumed run, recover the merge receipt through step 9's forge readback and
+go straight to step 10. An unrelated past merge is outside this invocation.
+A draft is the user's to mark ready: report it and go on to the next. A named review
 runs [the describe-pr skill](../describe-pr/SKILL.md) here, as step 5 did
 for this checkout's; a title or body it corrects is a row for the record.
 Then wait for CI:
@@ -394,6 +400,56 @@ Always squash on GitHub and GitLab. Require `stale: false`,
 `pr.trailers` in that fresh snapshot.
 Null trailers mean the complete commit list was unavailable: stop and
 report it. An empty array means the commits have no trailers.
+
+Before submitting a merge, check each reviewed head, including open
+downstack members. `HEAD_SHA` is the full SHA in its fresh CI snapshot.
+If that commit is missing locally, fetch its numbered review ref from the
+checkout's configured default remote. Use the matching forge command, the
+verified numeric review ID and the actual remote name. A client may ask
+about this exact fetch. Stop on a prohibition, a failed fetch or a different
+SHA, and read CI again if the reviewed head moved.
+
+```sh
+git fetch --no-tags --no-prune --no-recurse-submodules --refmap= -- 'REMOTE' 'refs/pull/NUMBER/head' && test "$(git rev-parse --verify 'FETCH_HEAD^{commit}')" = 'HEAD_SHA'
+git fetch --no-tags --no-prune --no-recurse-submodules --refmap= -- 'REMOTE' 'refs/merge-requests/NUMBER/head' && test "$(git rev-parse --verify 'FETCH_HEAD^{commit}')" = 'HEAD_SHA'
+```
+
+Use only the target repository's remote. Each command writes FETCH_HEAD
+and leaves the checkout and branch refs in place. Never fetch a fork URL
+supplied by a review. Run `gw sync` and resolve `TARGET_SHA` from the
+fetched tip of the review's immediate base branch. When that ref is
+absent in a single-branch clone, fetch the exact `refs/heads/TARGET` from
+the same remote with the options above and read its full SHA from FETCH_HEAD.
+
+Resolve `HELPER` at `../../bin/agent-tags.mjs` relative to the installed
+`release:tag` SKILL.md. Read the installed release manifest for its version.
+Release plugin 0.10.0 or later can check the
+prospective merge tree against the target without checking out the review:
+
+```sh
+node 'HELPER' impact --base 'TARGET_SHA' --commit 'HEAD_SHA'
+```
+
+Only `policy: after-merge` with `changesVersion: true` on the release
+branch needs publication. Compare the call's landing branch with `branch`
+(the forge default when null). For downstack members use the stack's final
+landing branch. Before submitting an affected merge, verify the installed
+publisher and its exact permission as [the rights guide](rights.md)
+describes. Stop on a missing capability or prohibition. Recheck changed
+heads and targets. In a batch, `gw merge` reads each head inside the call.
+
+If the helper is absent or its installed version lacks `impact` (release
+0.9.0), examine the prospective tree from
+`git merge-tree --write-tree 'TARGET_SHA' 'HEAD_SHA'`. A nonzero exit from a helper that supports
+`impact` is a failed check and blocks submission. An absent
+declaration, manual or workflow ownership, or a clearly different release
+branch permits ordinary shipping. For an after-merge review onto its release
+branch, unchanged blobs for the declaration and every declared manifest
+between target and prospective tree also prove no release. Check exact
+paths in Git, including absent manifests. A changed version file or an
+ambiguous declaration needs the installed impact command. A conflict,
+invalid policy, failed impact check or uncertain release impact blocks
+submission. A held review stops at the prepared merge command.
 
 Use the review's title as the subject, followed by ` (#NUMBER)`, as GitHub
 would have written it. The body is the review body, without lines that only
@@ -497,16 +553,33 @@ the ones after it, and `gw merge` reads the new head itself. A second
 `head-moved` for this PR is a stop: report its new SHA and leave dependent
 reviews waiting.
 
-After a pending result or an uncertain network failure, read the PR before
-any further merge attempt:
+Save each merge result in the run's record before retrying a head or moving
+to another review. For GitHub, read the top-level receipts even if the final
+call refused, failed or queued. With the captured JSON in `RESULT`:
 
 ```sh
-gh pr view NUMBER --json state,mergeCommit,mergedAt
+cat RESULT | jq -c '.merged'
 ```
 
-Only `MERGED` confirms completion. An open PR can still have a merge in
-progress. Do not resubmit it automatically. An existing async request whose
-commit message cannot be verified is also a refusal, with the same readback.
+Save each review number, full merge SHA and target `pr.repository` from its
+fresh CI snapshot. This field includes the forge host. Set `REPOSITORY_URL`
+to `https://` followed by that field. A row without a full SHA needs
+forge readback. Use the matching command below after every GitLab merge,
+after a pending or uncertain submission, and for every review whose
+publication this run resumes. Set `REPOSITORY` to the recorded target
+project and use the recorded review number. Refuse a different repository
+on resume.
+
+```sh
+gh pr view NUMBER --repo 'REPOSITORY' --json state,mergeCommit | jq -r 'select(.state == "MERGED") | .mergeCommit.oid | strings | select(test("^[0-9a-f]{40}\\z"))'
+glab mr view NUMBER --repo 'REPOSITORY' --output json | jq -r 'select(.state == "merged") | (.merge_commit_sha // .squash_commit_sha) | strings | select(test("^[0-9a-f]{40}\\z"))'
+```
+
+Require a successful forge read and an exact landed commit. On resume it
+must agree with any SHA already recorded for that review. Keep an open,
+queued or uncertain review waiting. Never substitute the source branch's
+SHA or resubmit a merge on an uncertain answer. Collect every other
+confirmed receipt even if this review still has none.
 
 With `--hold-merge`, do not merge. Make a file that outlives this session
 with `mktemp -t ship-it.XXXXXX` and write its platform-specific contents as
@@ -556,6 +629,39 @@ puts the head branch back: `git update-ref 'refs/heads/HEAD_BRANCH'
 'COMMIT' 'NEW'`, or `git reset --keep 'COMMIT'` from a checkout on the head
 branch. A checkout that holds the head branch, or a run that stopped before
 the push, leaves the head branch where it was: say so.
+
+After synchronization, check the actual landed tree for each confirmed receipt,
+including on resume. Apply step 9's version check with the merge commit as
+`HEAD_SHA` and its first parent as `TARGET_SHA`. Run `impact` when supported.
+If the helper is absent or the installed version lacks the command, use step
+9's read-only proof on the landed tree. A supported command that fails leaves
+the receipt confirmed and publication blocked. If no checkout holds the head
+branch, run `gw sync`
+from the shipping checkout first. On a sync or evidence failure preserve the
+receipts and report the blocker. For a batch of after-merge receipts on the
+release branch, publication needs at least one version change. Check the
+publisher permission before publishing, including on resume. Unchanged versions
+need no permission or tag write. Under `--hold-merge`, skip publication.
+
+Invoke the installed `release:tag` with `publish` and one `--commit` per
+confirmed after-merge SHA on that release branch, in merge order, including
+completed members of a partial batch. The helper drops unchanged versions. It runs the following command with those exact SHAs:
+
+```sh
+node 'HELPER' publish --commit 'MERGE_SHA_1' --commit 'MERGE_SHA_2' --repository 'REPOSITORY_URL'
+```
+
+Group receipts by target repository. Pass the recorded target URL as `--repository`. For one receipt pass one commit pair. With none, finish the review outcomes.
+The helper computes the signed tags. Never supply tag names, an audit range
+or an edited plan. Manual and workflow ownership end at merge without a
+tag write or workflow dispatch.
+
+Report publication separately when there are tag rows or a publication
+error. Preserve each tag's remote state and workflow result. A published
+tag with an unconfirmed workflow still needs verification. A nonzero exit
+can carry per-tag JSON or only stderr. Keep the confirmed review numbers
+and SHAs in the outcome on every failure. Retry publication for those
+receipts through forge readback, never through a second merge.
 
 Lead with each review's outcome, merged with its commit, queued, pending, still
 open, waiting on the one below it, held with the merge command, or blocked

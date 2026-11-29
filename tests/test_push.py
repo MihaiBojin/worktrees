@@ -83,6 +83,20 @@ def test_a_branch_the_remote_lacks_goes_with_set_upstream(world) -> None:
     )
 
 
+@pytest.mark.parametrize("args", [(), ("--ff-only",)])
+def test_branch_push_leaves_reachable_tags_local(world, args) -> None:
+    bare = upstream(world)
+    world.git("switch", "--quiet", "--create", "fix-parser")
+    world.git("config", "push.followTags", "true")
+    for version in ("1", "2"):
+        tip = world.commit("fix.txt", version)
+        world.git("tag", "-a", "-m", "release", "v" + version)
+        result = gw_push(world, *args, "--json")
+        assert result.returncode == 0, result.stderr
+        assert on_remote(bare, "refs/heads/fix-parser") == tip
+        assert on_remote(bare, "refs/tags/v" + version) == ""
+
+
 def test_a_branch_already_on_the_remote_pushes_nothing(world) -> None:
     upstream(world)
     world.git("switch", "--quiet", "--create", "fix-parser")

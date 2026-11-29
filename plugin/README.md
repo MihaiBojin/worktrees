@@ -86,7 +86,7 @@ edits a pull request's title and body, `fast-forward` runs
 `gw fast-forward` and its conflict loop, and `ship-it` commits, pushes,
 opens and edits the pull request, reruns CI and merges. No skill
 pre-approves a removal, and outside `ship-it` nothing pre-approves a merge,
-a push or a CI rerun: those reach the client's own permission prompt. Every push
+a push or a CI rerun: those reach the client's own permission prompt. Every branch push
 goes through `gw push`, which refuses one that would delete a commit only
 the remote holds or bring back commits the head branch merged; the rules
 deny a raw `git push --force-with-lease`, `git rebase`, `gh pr merge`,
@@ -131,7 +131,9 @@ to a merged pull request, and asking for it approves every step for that
 change: a branch off the head branch when you stand on it, commits by path,
 `gw fast-forward --autostash`, `gw push`, the pull request and
 its description, a release note through `release:write` when the release
-plugin is installed, the CI fixes, and the merge.
+plugin is installed, the CI fixes, and the merge. With `--update=merge`,
+`gw update` brings in the review target and `gw push --ff-only` publishes
+without rewriting branch history.
 
 `/worktrees:ship-it fix-parser add-tests` does the same for each branch, one
 after another, switching this worktree to each. A branch checked out in
@@ -166,7 +168,20 @@ carries an auto-resolution block, one row per problem, which the squash
 message leaves out. The report ends with one row per problem: the pull
 request, what was wrong, what fixed it. `--hold-merge` does everything but
 the merge, and prints the one `gw merge` or `glab` command that makes it with the
-prepared subject and body.
+prepared subject and body. It also holds release tags.
+
+The repository's `release.tagging` declaration sets the publication owner.
+
+| Policy | After a confirmed merge onto the release branch |
+| --- | --- |
+| `after-merge` | `release:tag` publishes signed tags for version changes at each landed commit. Release plugin 0.10.0 checks the prospective merge. Its scoped publisher permission is needed when a version changes. |
+| `manual` or omitted | A release requires a separate request. |
+| `workflow` | CI owns the tag. Shipping neither tags nor dispatches a release. |
+
+If a batch stops, shipping passes the confirmed commits to the publisher.
+Queued reviews wait for forge confirmation. A publication retry reads the
+merged review and uses its original commit. The release [permission guide](skills/ship-it/rights.md#exact-release-tags)
+describes setup for an opted-in repository.
 
 ## Cleanup
 

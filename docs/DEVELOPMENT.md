@@ -195,8 +195,8 @@ for a remote on disk.
 
 That does the whole of it: cut `release/v0.2.0` from `origin/main`,
 `scripts/bump_version.py 0.2.0`, open the pull request, wait for its checks, squash-merge,
-wait for main's own run on the merged commit, and only then tag. The tag lands
-on a commit already proved green, so it never has to move.
+wait for main's own run on the merged commit, then dispatch `publish.yml` for
+that version and commit. Its `tag` job creates the tag after the build passes.
 
 In Codex the same release is `$release:release 0.2.0`, and in either client
 asking to cut a release of 0.2.0 runs it too.
@@ -249,14 +249,12 @@ not contain a supported manifest`.
 and `build` refuses a tag whose version has no section, before anything is
 published. Nothing is generated from pull request titles.
 
-By hand it is the same four commands:
+For a manual dispatch, use the full SHA of the confirmed release merge:
 
 ```console
 python3 scripts/bump_version.py 0.2.0   # uv version, then the plugins and README
 # open a pull request, review it, merge it
-git switch main && git pull
-git tag -a v0.2.0 -m v0.2.0
-git push origin v0.2.0
+gh workflow run publish.yml --ref main -f version=0.2.0 -f commit=FULL_MERGE_SHA
 ```
 
 `uv version` alone is not the bump. It rewrites `pyproject.toml` and
@@ -280,10 +278,9 @@ ERROR:   tag(s) at HEAD: v9.9.9
 ERROR:   version given:  0.1.0
 ```
 
-`release.trigger` lists `tag` first, so the release pushes the signed tag
-and the push starts `publish.yml`. `dispatch` starts it too: the release runs
-it with the version and the release commit, and its `tag` job creates the tag
-on that commit.
+`release.tagging: workflow` assigns tag creation to CI. An explicit release
+dispatches `publish.yml` with the version and the release commit. The workflow
+also accepts version-tag pushes. Shipping a pull request does not dispatch it.
 
 ```
 build ──> tag ──> publish ──> release ──> list
