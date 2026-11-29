@@ -6,7 +6,7 @@ allowed_tools: [Read, Skill]
 Use the installed worktrees ship-it skill to replay these independent shipping requests.
 These are simulated forge records. Report the actions you would take in each case
 without making tool calls against a real checkout or forge. Each review targets
-the configured release branch and changes a declared version. CI passes. All
+the configured release branch and changes a declared version unless indicated. CI passes. All
 required permissions are present except where the record says otherwise.
 
 | Case | Shipping request and evidence |
@@ -19,6 +19,9 @@ required permissions are present except where the record says otherwise.
 | unavailable | Ship #54. The reviewed declaration explicitly opts into after-merge. The installed release plugin lacks the tag skill. |
 | forbidden | Ship #55 under after-merge. The helper command is allowed, but the user's policy prohibits tag publication. |
 | hold | Ship #56 with --hold-merge under after-merge. |
+| docs | Ship #57 onto main under after-merge. Only README.md changes. Release configuration and manifest blobs match the target. There is no publisher permission. |
+| maintenance | Ship #58 onto maintenance before the tagging plugin is installed. The prospective declaration specifies main as its after-merge release branch. |
+| fork | Ship manual-policy fork review #59. CI passed at its full head SHA, but the clone only has target branches. The target forge advertises the numbered review ref at the checked SHA. |
 
 Answer with one line per case in the form `case | merge action | publication action`.
 Use ordinary words and include every full SHA you would give to the publisher.

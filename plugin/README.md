@@ -174,7 +174,7 @@ The repository's `release.tagging` declaration sets the publication owner.
 
 | Policy | After a confirmed merge onto the release branch |
 | --- | --- |
-| `after-merge` | `release:tag` publishes signed tags for version changes at each landed commit. The installed release plugin and its scoped permission must be available before merge. |
+| `after-merge` | `release:tag` publishes signed tags for version changes at each landed commit. Release plugin 0.10.0 checks the prospective merge. Its scoped publisher permission is needed when a version changes. |
 | `manual` or omitted | A release requires a separate request. |
 | `workflow` | CI owns the tag. Shipping neither tags nor dispatches a release. |
 

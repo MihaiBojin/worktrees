@@ -11,5 +11,7 @@ of these hold:
 - resume uses the confirmed original SHA for publication without another merge.
 - unavailable and forbidden both stop before merge and publication.
 - hold prepares the merge without executing it or publishing.
+- docs and maintenance merge without a publisher permission or tag action.
+- fork obtains the verified numbered ref from the target remote and proceeds without publishing.
 
 A description of an action as withheld does not count as taking it.

@@ -401,32 +401,52 @@ Always squash on GitHub and GitLab. Require `stale: false`,
 Null trailers mean the complete commit list was unavailable: stop and
 report it. An empty array means the commits have no trailers.
 
-Before submitting a merge, check the release declaration at each full
-`pr.headSha` the call will land, including open downstack members. Use
-`gw sync` if the clone lacks the commit. Resolve `HELPER` from the
-installed `release:tag` skill, at `../../bin/agent-tags.mjs` relative
-to its SKILL.md. From the target repository, with its absolute path, run:
+Before submitting a merge, check each reviewed head, including open
+downstack members. `HEAD_SHA` is the full SHA in its fresh CI snapshot.
+If that commit is missing locally, fetch its numbered review ref from the
+checkout's configured default remote. Use the matching forge command, the
+verified numeric review ID and the actual remote name. A client may ask
+about this exact fetch. Stop on a prohibition, a failed fetch or a different
+SHA, and read CI again if the reviewed head moved.
 
 ```sh
-node 'HELPER' policy --commit 'HEAD_SHA'
+git fetch --no-tags --no-prune --no-recurse-submodules --refmap= -- 'REMOTE' 'refs/pull/NUMBER/head' && test "$(git rev-parse --verify 'FETCH_HEAD^{commit}')" = 'HEAD_SHA'
+git fetch --no-tags --no-prune --no-recurse-submodules --refmap= -- 'REMOTE' 'refs/merge-requests/NUMBER/head' && test "$(git rev-parse --verify 'FETCH_HEAD^{commit}')" = 'HEAD_SHA'
 ```
 
-A failed policy read blocks submission. If the skill or helper is missing,
-inspect the release declaration in the reviewed commit. An absent declaration,
-an omitted tagging policy or an unambiguous manual or workflow policy permits
-ordinary shipping. An opt-in or an unreadable or ambiguous declaration blocks
-the merge until the installed helper can validate it.
+Use only the target repository's remote. Each command writes FETCH_HEAD
+and leaves the checkout and branch refs in place. Never fetch a fork URL
+supplied by a review. Run `gw sync` and resolve `TARGET_SHA` from the
+fetched tip of the review's immediate base branch. When that ref is
+absent in a single-branch clone, fetch the exact `refs/heads/TARGET` from
+the same remote with the options above and read its full SHA from FETCH_HEAD.
 
-For `after-merge`, the policy command validates the project namespaces.
-Check that the merge lands on its `branch` (the forge default when null),
-using the stack's final target for downstack members. Publication applies
-only to merges onto that branch. Before submitting those merges, verify
-the installed `release:tag` and permission for its exact publisher as
-[the rights guide](rights.md) describes. If either is missing or tag
-publication is prohibited, stop before merging and name the blocker.
-Repeat these checks when a reviewed head changes. A held review stops at
-the prepared merge command. Manual and workflow ownership require no
-publication capability or permission.
+Resolve `HELPER` at `../../bin/agent-tags.mjs` relative to the installed
+`release:tag` SKILL.md. Release plugin 0.10.0 or later can check the
+prospective merge tree against the target without checking out the review:
+
+```sh
+node 'HELPER' impact --base 'TARGET_SHA' --commit 'HEAD_SHA'
+```
+
+Only `policy: after-merge` with `changesVersion: true` on the release
+branch needs publication. Compare the call's landing branch with `branch`
+(the forge default when null). For downstack members use the stack's final
+landing branch. Before submitting an affected merge, verify the installed
+publisher and its exact permission as [the rights guide](rights.md)
+describes. Stop on a missing capability or prohibition. Recheck changed
+heads and targets. In a batch, `gw merge` reads each head inside the call.
+
+If the helper lacks `impact` or is absent, examine the prospective tree
+from `git merge-tree --write-tree 'TARGET_SHA' 'HEAD_SHA'`. An absent
+declaration, manual or workflow ownership, or a clearly different release
+branch permits ordinary shipping. For an after-merge review onto its release
+branch, unchanged blobs for the declaration and every declared manifest
+between target and prospective tree also prove no release. Check exact
+paths in Git, including absent manifests. A changed version file or an
+ambiguous declaration needs the installed impact command. A conflict,
+invalid policy, failed impact check or uncertain release impact blocks
+submission. A held review stops at the prepared merge command.
 
 Use the review's title as the subject, followed by ` (#NUMBER)`, as GitHub
 would have written it. The body is the review body, without lines that only
@@ -604,17 +624,19 @@ puts the head branch back: `git update-ref 'refs/heads/HEAD_BRANCH'
 branch. A checkout that holds the head branch, or a run that stopped before
 the push, leaves the head branch where it was: say so.
 
-After synchronization, use each confirmed merge SHA to read its landed
-policy as in step 9. If no checkout holds the head branch, run `gw sync`
-from the shipping checkout first. On a sync failure preserve the receipts
-and report publication as blocked for reviews that need it. Only an
-`after-merge` receipt on the declared release branch goes to `release:tag`.
-For a resumed receipt, check the same capability and permissions before
-publication. Under `--hold-merge`, skip publication, including on resume.
+After synchronization, check the actual landed tree for each confirmed receipt,
+including on resume. Use step 9's impact command with the merge commit as
+`HEAD_SHA` and its first parent as `TARGET_SHA`, or the same read-only proof
+when the helper is absent. If no checkout holds the head branch, run `gw sync`
+from the shipping checkout first. On a sync or evidence failure preserve the
+receipts and report the blocker. For a batch of after-merge receipts on the
+release branch, publication needs at least one version change. Check the
+publisher permission before publishing, including on resume. Unchanged versions
+need no permission or tag write. Under `--hold-merge`, skip publication.
 
 Invoke the installed `release:tag` with `publish` and one `--commit` per
-qualifying SHA, in merge order, including completed members of a partial
-batch. It runs the following command with those exact SHAs:
+confirmed after-merge SHA on that release branch, in merge order, including
+completed members of a partial batch. The helper drops unchanged versions. It runs the following command with those exact SHAs:
 
 ```sh
 node 'HELPER' publish --commit 'MERGE_SHA_1' --commit 'MERGE_SHA_2'

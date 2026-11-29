@@ -32,7 +32,8 @@ Aborting an update requires the user to authorize that action separately.
 
 ## Exact release tags
 
-A merge onto the release branch under `after-merge` also needs permission
+A review that changes a project version on the release branch under
+`after-merge` also needs permission
 to run the installed release helper's `publish --commit` command. Read
 the installed `release:tag` skill to locate its helper. Run
 `node 'HELPER' permissions codex` or `node 'HELPER' permissions claude`
