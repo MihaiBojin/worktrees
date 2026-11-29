@@ -17,6 +17,12 @@ not in here, whatever it cost to build.
 A release closes with a `### Choices` section when a decision in it is worth
 the reader's time: what was chosen, and what the alternative failed to do.
 
+## Unreleased
+
+### Changed
+
+The `ship-it` skill runs branch and worktree cleanup only when requested.
+
 ## 0.14.0 - 2026-11-22
 
 ### Added

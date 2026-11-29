@@ -502,10 +502,9 @@ gw list --json | jq -c '(.head.ref // "" | sub("^refs/remotes/[^/]+/|^refs/heads
 A null `path` means no checkout holds it, and nothing needs moving. Else
 follow [the fast-forward skill](../fast-forward/SKILL.md) in that
 checkout, with `(cd 'PATH' && gw sync && command gw fast-forward --json)`. On the head
-branch it only fast-forwards; a refusal that the branch is ahead of the
-remote is reported, never worked around. Offer
-[the prune skill](../prune/SKILL.md) for the merged branches; removing them
-waits for the user. This worktree stays on the last branch it shipped;
+branch it only fast-forwards. If the branch is ahead of the remote, report the
+refusal and leave the branch where it is. Run branch or worktree cleanup only
+when the user requests it. This worktree stays on the last branch it shipped.
 `gw branch create` starts the next piece of work here.
 
 When step 1 started the branch on a head branch that held commits of its
