@@ -1,5 +1,5 @@
 name: Publish
-run-name: Release ${{ inputs.version && format('v{0}', inputs.version) || github.ref_name }}
+run-name: Release ${{ inputs.version && format('v{0} at {1}', inputs.version, inputs.commit) || github.ref_name }}
 
 # Renaming this file breaks publishing. PyPI's Trusted Publishing matches a
 # request against the repository, this workflow's FILENAME and the environment,

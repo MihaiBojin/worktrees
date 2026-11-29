@@ -190,7 +190,8 @@ def commit_tree(message: str, parents: list[str], tree: str) -> None:
 
 
 @git(
-    "push --porcelain --force-with-lease --force-if-includes $remote $refspec",
+    "push --porcelain --no-follow-tags --force-with-lease --force-if-includes "
+    "$remote $refspec",
     ok=(0, 1, 128),
     mutates=True,
 )
@@ -198,7 +199,7 @@ def push_leased(remote: str, refspec: str) -> None:
     """Update a branch's remote copy, only while it is what this clone saw."""
 
 
-@git("push --porcelain $remote $refspec", ok=(0, 1, 128), mutates=True)
+@git("push --porcelain --no-follow-tags $remote $refspec", ok=(0, 1, 128), mutates=True)
 def push_new(remote: str, refspec: str) -> None:
     """Send a branch this run made; git refuses a name the remote has."""
 

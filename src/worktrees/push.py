@@ -23,13 +23,17 @@ from .errors import Refused
 from .git import git
 
 
-@git("push --porcelain --set-upstream $remote $refspec", ok=(0, 1, 128), mutates=True)
+@git(
+    "push --porcelain --no-follow-tags --set-upstream $remote $refspec",
+    ok=(0, 1, 128),
+    mutates=True,
+)
 def push_upstream(remote: str, refspec: str) -> None:
     """Send a branch the remote lacks, and track it."""
 
 
 @git(
-    "push --porcelain --force-with-lease=$lease $remote $refspec",
+    "push --porcelain --no-follow-tags --force-with-lease=$lease $remote $refspec",
     ok=(0, 1, 128),
     mutates=True,
 )

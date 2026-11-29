@@ -31,6 +31,10 @@ that opt into `after-merge`. A resumed publication uses the original merge commi
 
 The `ship-it` skill runs branch and worktree cleanup only when requested.
 
+### Fixed
+
+Branch pushes leave annotated tags local even when Git enables `push.followTags`.
+
 ## 0.14.0 - 2026-11-22
 
 ### Added

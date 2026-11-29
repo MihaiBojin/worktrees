@@ -1637,6 +1637,7 @@ def leased_push(world) -> subprocess.CompletedProcess[str]:
             "git",
             "push",
             "--porcelain",
+            "--no-follow-tags",
             "--force-with-lease",
             "--force-if-includes",
             "origin",
@@ -2020,6 +2021,7 @@ PUSH = [
     "git",
     "push",
     "--porcelain",
+    "--no-follow-tags",
     "--force-with-lease",
     "--force-if-includes",
     "origin",
@@ -2256,7 +2258,14 @@ def test_commits_the_parent_gained_get_a_branch_and_a_request_of_their_own(
     assert payload["retargeted"]["to"] == "main"
 
     sent, opened, moved, pushed = forge_writes(network)
-    assert sent == ["git", "push", "--porcelain", "origin", f"{copy}:{copy}"]
+    assert sent == [
+        "git",
+        "push",
+        "--porcelain",
+        "--no-follow-tags",
+        "origin",
+        f"{copy}:{copy}",
+    ]
     assert opened[:9] == [
         "gh",
         "pr",

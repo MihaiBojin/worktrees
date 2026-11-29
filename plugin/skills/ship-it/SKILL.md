@@ -561,11 +561,14 @@ call refused, failed or queued. With the captured JSON in `RESULT`:
 cat RESULT | jq -c '.merged'
 ```
 
-Keep each review number and full merge SHA. A row without a full SHA needs
+Save each review number, full merge SHA and target `pr.repository` from its
+fresh CI snapshot. This field includes the forge host. Set `REPOSITORY_URL`
+to `https://` followed by that field. A row without a full SHA needs
 forge readback. Use the matching command below after every GitLab merge,
 after a pending or uncertain submission, and for every review whose
-publication this run resumes. Set `REPOSITORY` to the forge project of the
-checkout's default remote and use the recorded review number:
+publication this run resumes. Set `REPOSITORY` to the recorded target
+project and use the recorded review number. Refuse a different repository
+on resume.
 
 ```sh
 gh pr view NUMBER --repo 'REPOSITORY' --json state,mergeCommit | jq -r 'select(.state == "MERGED") | .mergeCommit.oid | strings | select(test("^[0-9a-f]{40}\\z"))'
@@ -645,10 +648,10 @@ confirmed after-merge SHA on that release branch, in merge order, including
 completed members of a partial batch. The helper drops unchanged versions. It runs the following command with those exact SHAs:
 
 ```sh
-node 'HELPER' publish --commit 'MERGE_SHA_1' --commit 'MERGE_SHA_2'
+node 'HELPER' publish --commit 'MERGE_SHA_1' --commit 'MERGE_SHA_2' --repository 'REPOSITORY_URL'
 ```
 
-For one receipt pass one pair. With none, finish the review outcomes.
+Group receipts by target repository. Pass the recorded target URL as `--repository`. For one receipt pass one commit pair. With none, finish the review outcomes.
 The helper computes the signed tags. Never supply tag names, an audit range
 or an edited plan. Manual and workflow ownership end at merge without a
 tag write or workflow dispatch.

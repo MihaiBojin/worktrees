@@ -12,7 +12,7 @@ gw push --replace
 It fetches the default remote first, whatever `WORKTREES_SYNC_TTL` says,
 since both checks below judge the remote copy as it is now. A failed fetch
 is a refusal. A branch the remote lacks is pushed with
-`git push --set-upstream REMOTE BRANCH`. One the remote has is pushed with
+`git push --no-follow-tags --set-upstream REMOTE BRANCH`. One the remote has is pushed with
 `--force-with-lease=refs/heads/BRANCH:SHA`, where `SHA` is the commit the
 fetch read, so a push that lands after the remote moved again is refused by
 git. A branch the remote already holds at the same commit pushes nothing.

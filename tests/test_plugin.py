@@ -700,7 +700,12 @@ def test_codex_rules_forbid_raw_publishing_commands(command: str) -> None:
         ("gw push --json", "allow"),
         ("gw fast-forward --continue --json", "allow"),
         ("gw merge 41 --match-head-commit abc --json", "allow"),
-        ("node /installed/agent-tags.mjs publish --commit " + "a" * 40, "allow"),
+        (
+            "node /installed/agent-tags.mjs publish --commit "
+            + "a" * 40
+            + " --repository https://github.com/o/r",
+            "allow",
+        ),
         ("node /repo/agent-tags.mjs publish --commit " + "a" * 40, None),
         ("node /installed/agent-tags.mjs publish --tag v1.0.0", None),
     ],
