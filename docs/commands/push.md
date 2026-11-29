@@ -17,6 +17,11 @@ is a refusal. A branch the remote lacks is pushed with
 fetch read, so a push that lands after the remote moved again is refused by
 git. A branch the remote already holds at the same commit pushes nothing.
 
+`gw push --ff-only` requires the fetched remote tip to be an ancestor of
+the local branch. It applies both checks below and sends an ordinary push.
+Git rejects an incompatible remote change that arrives after the fetch.
+The parser rejects `--ff-only` together with `--replace`.
+
 ## Two checks
 
 The remote copy may hold commits the branch lacks. Each commit the copy has

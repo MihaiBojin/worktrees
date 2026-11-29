@@ -3,6 +3,8 @@
     "allow": [
       "Bash(gw branch create *)",
       "Bash(gw fast-forward *)",
+      "Bash(gw update --json)",
+      "Bash(gw update --continue --json)",
       "Bash(gw push)",
       "Bash(gw push *)",
       "Bash(gw ci-checks *)",

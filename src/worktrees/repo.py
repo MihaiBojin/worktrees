@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -417,6 +418,41 @@ def _default_remote(repo: str | os.PathLike[str] | None) -> str:
 @git("rev-parse --verify $ref^{commit}", ok=(0, 128))
 def local_sha(ref: str) -> None:
     """The commit a local ref identifies, or no answer."""
+
+
+@git("ls-remote --refs -- $remote $ref", ok=(0, 128))
+def advertised_ref(remote: str, ref: str) -> None:
+    """Read the exact ref from a remote with a restricted fetch refspec."""
+
+
+@git(
+    "fetch --no-tags --no-prune --no-write-fetch-head --refmap= -- $remote $sha",
+    ok=(0, 1, 128),
+    mutates=True,
+)
+def fetch_object(remote: str, sha: str) -> None:
+    """Fetch an advertised commit without changing configured tracking refs."""
+
+
+def fetched_tip(
+    remote: str, branch: str, repo: str | os.PathLike[str] | None = None
+) -> str:
+    """The branch tip after a successful fetch, including a single-branch clone."""
+    specs = config_all(f"remote.{remote}.fetch", repo=repo).lines
+    if specs == [f"+refs/heads/*:refs/remotes/{remote}/*"]:
+        return local_sha(f"refs/remotes/{remote}/{branch}", repo=repo).value
+    ref = f"refs/heads/{branch}"
+    reply = advertised_ref(remote, ref, repo=repo)
+    if not reply:
+        raise Refused(f"could not verify {branch} on {remote}")
+    if not reply.out:
+        return ""
+    sha, _, name = reply.value.partition("\t")
+    if name != ref or not re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", sha):
+        raise Refused(f"unexpected answer for {ref} on {remote}")
+    if not local_sha(sha, repo=repo).value and not fetch_object(remote, sha, repo=repo):
+        raise Refused(f"could not fetch {branch} at {sha}")
+    return sha
 
 
 @git("log -1 --format=%ct $ref", ok=(0, 128))

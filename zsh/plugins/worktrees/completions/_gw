@@ -96,8 +96,17 @@ __worktrees_fast-forward() {
         '(-h --help)'{-h,--help}'[show the help and exit]'
 }
 
+__worktrees_update() {
+    _arguments -s \
+        '--continue[commit the resolved merge]' \
+        '--abort[restore the pre-update checkout]' \
+        '--json[the result as data]' \
+        '(-h --help)'{-h,--help}'[show the help and exit]'
+}
+
 __worktrees_push() {
     _arguments -s \
+        '--ff-only[require a fast-forward push]' \
         '--replace[push over commits only the remote copy holds]' \
         '--json[the result as data]' \
         '(-q --quiet)'{-q,--quiet}'[omit the summary and progress]' \
@@ -217,6 +226,7 @@ _gw() {
                 select-main|main|m) __worktrees_select-main ;;
                 remove|rm) __worktrees_remove ;;
                 fast-forward|ff) __worktrees_fast-forward ;;
+                update) __worktrees_update ;;
                 push) __worktrees_push ;;
                 ci-checks|ci) __worktrees_ci-checks ;;
                 merge) __worktrees_merge ;;

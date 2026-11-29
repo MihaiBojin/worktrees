@@ -446,3 +446,58 @@ def test_without_a_remote_it_refuses(world) -> None:
     p = gw_push(world)
     assert p.returncode == 3
     assert "no default remote" in p.stderr
+
+
+def test_ff_only_push_uses_an_unforced_refspec(world) -> None:
+    bare = upstream(world)
+    world.git("switch", "--quiet", "--create", "fix-parser")
+    pushed(world)
+    tip = world.commit("fix.txt", "w\n")
+
+    p = gw_push(world, "--ff-only", "--verbose")
+    assert p.returncode == 0, p.stderr
+    assert "--force" not in p.stderr
+    assert on_remote(bare, "fix-parser") == tip
+
+
+def test_ff_only_rejects_replace(world) -> None:
+    p = gw_push(world, "--ff-only", "--replace")
+    assert p.returncode == 2
+    assert "not allowed with argument" in p.stderr
+
+
+def test_ff_only_refuses_a_locally_rewritten_tip(world):
+    bare = upstream(world)
+    world.git("switch", "-qc", "fix-parser")
+    old = world.commit("feature", "first\n")
+    pushed(world)
+    world.git("commit", "--amend", "-m", "new subject")
+    p = gw_push(world, "--ff-only", "--json")
+    assert p.returncode == 3, p.stderr
+    assert json.loads(p.stdout)["refused"] == "non-fast-forward"
+    assert on_remote(bare, "fix-parser") == old
+
+
+def test_ff_only_race_keeps_the_concurrent_commit(world):
+    import shlex
+
+    bare = upstream(world)
+    world.git("switch", "-qc", "fix-parser")
+    pushed(world)
+    world.commit("mine", "local\n")
+    other = other_clone(world, bare)
+    world.git("switch", "fix-parser", at=other)
+    theirs = world.commit("theirs", "remote\n", at=other)
+    hooks = world.root / "race-hooks"
+    hooks.mkdir()
+    world.git("config", "core.hooksPath", str(hooks))
+    hook = hooks / "pre-push"
+    hook.write_text(
+        "#!/bin/sh\nunset GIT_DIR GIT_WORK_TREE\nexec git -C "
+        + shlex.quote(str(other))
+        + " push origin fix-parser\n"
+    )
+    hook.chmod(0o755)
+    p = gw_push(world, "--ff-only", "--json")
+    assert p.returncode == 1, p.stderr
+    assert on_remote(bare, "fix-parser") == theirs

@@ -1128,3 +1128,17 @@ def test_the_reference_names_every_field_and_value_a_reader_meets():
     values += ["completed", "partial", "refused", *audit_schema.ACTION.shapes]
     unsaid = sorted(v for v in values if f"`{v}`" not in section)
     assert not unsaid, f"values the reference does not name: {unsaid}"
+
+
+def test_merge_update_records_full_commit_ids(world):
+    from test_update import diverge
+
+    before, target = diverge(world)
+    p = gw(world, "update", "--json", WORKTREES_OFFLINE="")
+    assert p.returncode == 0, p.stderr
+    (row,) = named(events(world), "update.outcome")
+    assert (row["previous"], row["target"], row["sha"]) == (
+        before,
+        target,
+        world.git("rev-parse", "HEAD"),
+    )
