@@ -127,6 +127,7 @@ describes its flags. The guides cover these tasks:
 | [`gw branch prune [NAME ...]`](docs/commands/branch-prune.md) | Delete eligible branches without worktrees |
 | [`gw branch create NAME`](docs/commands/branch-create.md) | Start a branch in the current checkout |
 | [`gw fast-forward [NAME]`](docs/commands/fast-forward.md) | Update a branch, or continue from a finished branch on a new one |
+| [`gw update`](docs/commands/update.md) | Merge the fetched review target into a clean branch |
 | [`gw push`](docs/commands/push.md) | Push with checks for remote work and previously merged commits |
 | [`gw ci-checks [NUMBER]`](docs/commands/ci-checks.md) | Read or wait for checks on a GitHub pull request or GitLab merge request |
 | [`gw merge NUMBER...`](docs/commands/merge.md) | Squash checked GitHub pull requests, including native stacks |

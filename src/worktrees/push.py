@@ -67,7 +67,12 @@ class Withheld(Exception):
         self.result = result
 
 
-def push(replace: bool = False, repo: str | os.PathLike[str] | None = None) -> Pushed:
+def push(
+    replace: bool = False,
+    repo: str | os.PathLike[str] | None = None,
+    *,
+    ff_only: bool = False,
+) -> Pushed:
     """Push the current branch to the default remote after fetching it.
 
     `replace` lifts the check on commits only the remote copy holds, for a
@@ -96,8 +101,12 @@ def push(replace: bool = False, repo: str | os.PathLike[str] | None = None) -> P
 
     local = f"refs/heads/{branch}"
     tip = R.local_sha(local, repo=repo).value
-    head = R.local_sha(base, repo=repo).value
-    copy = R.local_sha(f"refs/remotes/{remote}/{branch}", repo=repo).value
+    if ff_only:
+        head = R.fetched_tip(remote, R.ref_name(base).removeprefix(remote + "/"), repo)
+        copy = R.fetched_tip(remote, branch, repo)
+    else:
+        head = R.local_sha(base, repo=repo).value
+        copy = R.local_sha(f"refs/remotes/{remote}/{branch}", repo=repo).value
     result = Pushed(branch, remote, previous=copy)
     if copy == tip:
         return result
@@ -129,7 +138,15 @@ def push(replace: bool = False, repo: str | os.PathLike[str] | None = None) -> P
                 "differs; gw push --replace pushes over them once each one is "
                 "checked",
             )
-        sent = push_over(f"{local}:{copy}", remote, f"{local}:{local}", repo=repo)
+        if ff_only:
+            if not merged.is_ancestor(copy, tip, repo=repo):
+                result.refused = "non-fast-forward"
+                raise Withheld(
+                    result, f"{remote}/{branch} is not an ancestor of {branch}"
+                )
+            sent = fast_forward.push_new(remote, f"{local}:{local}", repo=repo)
+        else:
+            sent = push_over(f"{local}:{copy}", remote, f"{local}:{local}", repo=repo)
     if not sent:
         result.refused = fast_forward.rejected(sent)
         raise Rejected(result)

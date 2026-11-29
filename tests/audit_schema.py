@@ -175,7 +175,17 @@ EVENTS: dict[str, dict] = {
         "restore": [ACTION],
         "undo": [str],
     },
+    "update.outcome": {
+        "operation": Enum("merge"),
+        "result": Enum("merged", "current", "conflict", "aborted"),
+        "branch": str,
+        "previous": Match(SHA),
+        "sha": Match(SHA),
+        "target": Match(SHA),
+        "paths": [str],
+    },
     "push.outcome": {
+        "ff_only": bool,
         "branch": str,
         "remote": str,
         "replace": bool,

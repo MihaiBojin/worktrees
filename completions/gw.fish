@@ -73,6 +73,12 @@ complete -c gw -n '__worktrees_on fast-forward ff' -s v -l verbose -d 'print eve
 complete -c gw -n '__worktrees_on fast-forward ff' -l explain -d 'print every git command and exit'
 complete -c gw -n '__worktrees_on fast-forward ff' -s h -l help -d 'show the help and exit'
 
+complete -c gw -n '__worktrees_on update' -l continue -d 'commit the resolved merge'
+complete -c gw -n '__worktrees_on update' -l abort -d 'restore the pre-update checkout'
+complete -c gw -n '__worktrees_on update' -l json -d 'the result as data'
+complete -c gw -n '__worktrees_on update' -s h -l help -d 'show the help and exit'
+
+complete -c gw -n '__worktrees_on push' -l ff-only -d 'require a fast-forward push'
 complete -c gw -n '__worktrees_on push' -l replace -d 'push over commits only the remote copy holds'
 complete -c gw -n '__worktrees_on push' -l json -d 'the result as data'
 complete -c gw -n '__worktrees_on push' -s q -l quiet -d 'omit the summary and progress'

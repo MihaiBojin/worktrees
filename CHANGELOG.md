@@ -19,6 +19,11 @@ the reader's time: what was chosen, and what the alternative failed to do.
 
 ## Unreleased
 
+### Added
+
+`gw update` merges the fetched review target into the current branch.
+`ship-it --update=merge` uses it with `gw push --ff-only` to preserve branch commits.
+
 ### Changed
 
 The `ship-it` skill runs branch and worktree cleanup only when requested.

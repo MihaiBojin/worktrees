@@ -25,6 +25,11 @@ stacked pull request; it takes pull request numbers and nothing else.
 Install the CLI version that provides `gw merge` and `gw stack-link` along
 with the updated plugin. A plugin update alone does not update the CLI.
 
+With `--update=merge`, the skill needs `gw update --json` and
+`gw update --continue --json` to merge the review target and commit a
+resolved conflict. It publishes through `gw push --ff-only --json`.
+Aborting an update requires the user to authorize that action separately.
+
 ## Claude Code
 
 [`preflight/rules.json`](../preflight/rules.json) holds them: the allow

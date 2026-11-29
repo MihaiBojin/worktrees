@@ -321,6 +321,7 @@ def _explain() -> int:
         prune,
         push,
         repo,
+        update,
         verdicts,
         worktree,
     )
@@ -1046,8 +1047,40 @@ def _commits(n: int) -> str:
 # --------------------------------------------------------------------------
 
 
+def _add_update_flags(p: argparse.ArgumentParser) -> None:
+    action = p.add_mutually_exclusive_group()
+    action.add_argument(
+        "--continue",
+        dest="action",
+        action="store_const",
+        const="continue",
+        help="commit the resolved update",
+    )
+    action.add_argument(
+        "--abort",
+        dest="action",
+        action="store_const",
+        const="abort",
+        help="restore the pre-update checkout",
+    )
+    p.add_argument("--json", action="store_true", help="the result as data")
+
+
+def run_update(args: argparse.Namespace) -> int:
+    from . import audit, update
+
+    result = update.update(args.action)
+    audit.record("update.outcome", **result)
+    print(_json(result) if args.json else f"{result['branch']}: {result['result']}")
+    return int(result["result"] == "conflict")
+
+
 def _add_push_flags(p: argparse.ArgumentParser) -> None:
-    p.add_argument(
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--ff-only", action="store_true", help="require a fast-forward push"
+    )
+    mode.add_argument(
         "--replace",
         action="store_true",
         help="push over commits only the remote copy holds, once each is checked",
@@ -1075,7 +1108,7 @@ def run_push(args: argparse.Namespace) -> int:
     code, message = 0, ""
     try:
         with progress.running(not args.quiet and not args.verbose):
-            result = P.push(args.replace)
+            result = P.push(args.replace, ff_only=args.ff_only)
     except P.Withheld as exc:
         code, message, result = 3, str(exc), exc.result
     except P.Rejected as exc:
@@ -1083,7 +1116,9 @@ def run_push(args: argparse.Namespace) -> int:
         message = (
             f"{result.remote} refused {render.branch(result.branch)}: {result.refused}"
         )
-    audit.record("push.outcome", replace=args.replace, **result.data())
+    audit.record(
+        "push.outcome", ff_only=args.ff_only, replace=args.replace, **result.data()
+    )
     if args.json:
         print(_json(result.data()))
     if code:
@@ -2335,6 +2370,12 @@ _COMMANDS: dict[str, _Command] = {
         aliases=("ff",),
         shortcuts={"gwff": ""},
     ),
+    "update": _Command(
+        run_update,
+        _add_update_flags,
+        "merge the fetched review target",
+        "Merge the review target into a clean branch and preserve its commits.",
+    ),
     "push": _Command(
         run_push,
         _add_push_flags,
@@ -2620,7 +2661,7 @@ def _dispatch(p: argparse.ArgumentParser, argv: list[str]) -> int:
             # create syncs itself, since it asks its question during the sync.
             creates = run is run_branch and args.branch_command == "create"
             # push fetches the default remote itself, whatever the TTL.
-            first = run not in (run_list, run_push) and not creates
+            first = run not in (run_list, run_push, run_update) and not creates
             if first and R.toplevel().value:
                 if run is run_fast_forward:
                     # A rebase stopped here continues whatever the network says.

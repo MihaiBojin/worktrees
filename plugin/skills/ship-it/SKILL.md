@@ -9,12 +9,14 @@ description: >
   failing CI, merge, and report what was fixed. Use when the user asks to
   ship, merge or land a change, a branch or a pull request. With
   --hold-merge, stop before the merge and print the command that makes it.
-argument-hint: "[NUMBER | BRANCH ...] [--hold-merge]"
+argument-hint: "[NUMBER | BRANCH ...] [--hold-merge] [--update=merge]"
 allowed-tools:
   - Bash(gw sync)
   - Bash(gw list --json)
   - Bash(gw branch create:*)
   - Bash(gw fast-forward:*)
+  - Bash(gw update --json)
+  - Bash(gw update --continue --json)
   - Bash(gw ci-checks:*)
   - Bash(jq:*)
   - Bash(mktemp:*)
@@ -55,6 +57,13 @@ allowed-tools:
 In Codex, `$ARGUMENTS` means the arguments supplied with the skill. Each
 number, or `#` and a number, is an open review to ship, and any other word a
 branch. With neither, the change is the one in this checkout.
+Parse `--update=merge` before selecting branches or starting a rebase.
+It selects `gw update --json` for every review-branch update and
+`gw push --ff-only --json` for every push, including retries after CI,
+stack linking and a finished parent. Keep this choice for the entire run.
+A client rule denying raw `git rebase` applies to that command. Check
+authorization for `gw fast-forward` independently. Select merge mode
+when the user explicitly requires updates that preserve branch history.
 `--hold-merge` does everything below except the merge.
 
 The user invoking this skill approves every step below for what it ships.
@@ -139,7 +148,7 @@ One whose `pr.baseRef` is still the branch of a review this run merged
 would land on that finished branch: the forge moves the base itself only
 when the merged branch is deleted, and GitHub only for a native stack
 otherwise. `gw merge` refuses it and stops there. Switch to its branch as a
-[named branch](#which-change) does and run step 3 there. `gw fast-forward`
+[named branch](#which-change) does and run steps 3 and 4 there using the selected update mode. In default mode, `gw fast-forward`
 moves the base to the head branch, drops the merged commits and pushes the
 branch; then read the review again, take it from step 7, and make one
 `gw merge` call for it and the reviews after it.
@@ -199,6 +208,19 @@ in the outcome. A clean checkout with nothing to commit goes on to step 3.
 
 ## 3. Level with the head branch
 
+With `--update=merge`, run:
+
+```sh
+gw update --json
+```
+
+For a conflict this invocation started, resolve the listed paths when the
+intended result is clear, stage them by path, then run
+`gw update --continue --json`. Stop on a refusal, an earlier operation or
+an ambiguous resolution. Aborting requires separate user authorization.
+
+With the default update mode, run:
+
 ```sh
 gw fast-forward --autostash --json
 ```
@@ -226,6 +248,14 @@ open, since this run was not asked to ship it. A `rescued.kept` with no
 a blocker for this review. An `unpushed` is step 4's rejected push.
 
 ## 4. Push
+
+With `--update=merge`, use this command and stop on any refusal:
+
+```sh
+gw push --ff-only --json
+```
+
+With the default mode, run:
 
 ```sh
 gw push --json
@@ -447,7 +477,7 @@ numbers were named. With several, the exit status is the last call's. An unknown
 invalid arguments exits 2. Report refusals as written. Do not retry through `gh pr merge` or `gh api`.
 The one refusal with a remedy names a base left on a merged branch: run
 step 3 in the branch's worktree, as [which change](#which-change) says,
-then return to step 7 for this PR and make one `gw merge` call for it and
+push through step 4, then return to step 7 for this PR and make one `gw merge` call for it and
 the reviews after it.
 
 On the first `head-moved` for this PR, record that its one retry is in use.

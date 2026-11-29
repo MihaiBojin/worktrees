@@ -16,6 +16,7 @@ output streams. [The README](../README.md) covers installation and a tour.
 | `gw select-main`, `gw main`, `gw m` | `gwm` | [select-main](commands/list.md#select-main) |
 | `gw remove`, `gw rm` | `gwr`, `gwr!` | [README](../README.md#assess-and-remove), [protections](#protections-and-permissions), [deletion](#deletion-and-recovery) |
 | `gw fast-forward`, `gw ff` | `gwff` | [fast-forward](commands/fast-forward.md) |
+| `gw update` | | [update](commands/update.md) |
 | `gw push` | `gwpu` | [push](commands/push.md) |
 | `gw ci-checks`, `gw ci` | | [ci-checks](commands/ci-checks.md) |
 | `gw merge` | | [merge](commands/merge.md) |
@@ -435,7 +436,11 @@ objects; and `retargeted` and `rescued`, objects. It adds
 `previous_full_sha` and `full_sha`, strings that are empty when the short
 one no longer resolves, and `restore` and `undo`.
 
-`push.outcome`, when `gw push` returned after its fetch, carries the
+`update.outcome` records `operation` as `merge`, the `result`, `branch`
+and conflicting `paths`. The full commit IDs identify the starting tip
+(`previous`), the fetched base (`target`) and the resulting tip (`sha`).
+
+`push.outcome` records `ff_only` for the push mode. The event, when `gw push` returned after its fetch, carries the
 fields of [its `--json` result](commands/push.md): `branch`, `remote`,
 `pushed`, `previous` and `refused`, strings. It adds `replace`, true when
 `--replace` was given.
@@ -571,7 +576,7 @@ hold whatever `WORKTREES_SYNC_TTL` says, so a longer TTL lets the age
 warning print before the next sync is due.
 
 Every command except `gw sync`, `gw version`, `gw list`, `gw fast-forward`,
-`gw push`, `gw ci-checks`, `gw merge`, `gw stack-link`, `gw preflight`, help and completion runs sync first when one is due: the default remote's
+`gw push`, `gw update`, `gw ci-checks`, `gw merge`, `gw stack-link`, `gw preflight`, help and completion runs sync first when one is due: the default remote's
 refs time is null, or at least `WORKTREES_SYNC_TTL` seconds old. The TTL is 300 when the variable is unset or
 empty, takes whole seconds with `0` meaning every command, and anything else
 is a usage error at exit 2. The forge time is not read. Without a default

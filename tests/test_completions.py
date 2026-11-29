@@ -360,6 +360,8 @@ COMMAND_COMPLETIONS = [
     ("gw remove", "gw remove"),
     ("gw rm", "gw remove"),
     ("gw fast-forward", "gw fast-forward"),
+    ("gw update", "gw update"),
+    ("gw push", "gw push"),
     ("gw ff", "gw fast-forward"),
     ("gw branch create", "gw branch create"),
     ("gw branch status", "gw branch status"),
