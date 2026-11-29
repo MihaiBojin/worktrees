@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from functools import cache
 from pathlib import Path
 
 from . import branch_forge, fast_forward, merged, sync
@@ -20,13 +21,24 @@ def _protect_ignored(target: str, ignored: list[str]) -> None:
     if not ignored:
         return
     root = Path(R.toplevel().value)
-    names = {Path(name) for name in ignored}
-    directories = {parent for name in names for parent in name.parents}
+
+    @cache
+    def identity(path: Path) -> tuple[int, int] | None:
+        try:
+            entry = (root / path).lstat()
+        except (FileNotFoundError, NotADirectoryError):
+            return None
+        return entry.st_dev, entry.st_ino
+
+    entries = [Path(name) for name in ignored]
+    names = {identity(name) for name in entries} - {None}
+    directories = {identity(parent) for name in entries for parent in name.parents}
+    directories.discard(None)
     for path in added_paths(target).out.split("\0")[:-1]:
         item = Path(path)
-        if item in names or item in directories:
+        if identity(item) in names or identity(item) in directories:
             raise Refused(f"the target would overwrite ignored data at {path}")
-        if names.intersection(item.parents) and (
+        if any(identity(part) in names for part in item.parents) and (
             os.path.lexists(root / item)
             or any(
                 (root / part).is_symlink() or (root / part).is_file()
@@ -41,6 +53,7 @@ def _protect_ignored(target: str, ignored: list[str]) -> None:
     "--no-overwrite-ignore --no-edit $sha",
     ok=(0, 1, 128),
     mutates=True,
+    env={"LC_ALL": "C"},
 )
 def merge_target(sha: str) -> None:
     """Merge the exact fetched commit."""
@@ -98,9 +111,9 @@ def _target(branch: str, remote: str, head: str, before: str) -> str:
         return base
     below = _request(parent, remote)
     tip = R.fetched_tip(remote, parent)
-    if not below or not tip or tip != below.source_sha:
+    if not tip or (below and tip != below.source_sha):
         raise Refused(f"could not verify the fetched target {parent}")
-    if below.state in fast_forward.OPEN:
+    if below is None or below.state in fast_forward.OPEN:
         return tip
     if (
         below.state != "MERGED"
@@ -177,8 +190,13 @@ def update(action: str | None) -> dict:
         _protect_ignored(target, status.ignored)
         marker.unlink(missing_ok=True)
         run = merge_target(target)
+        # Git writes MERGE_HEAD before signing. Other fatal exits can belong
+        # to a merge that started between the checkout check and the command.
+        failed_commit = run.code == 128 and run.err.rstrip().endswith(
+            "fatal: failed to write commit object"
+        )
         if (
-            run.code == 1
+            (run.code == 1 or failed_commit)
             and merge_head.exists()
             and merge_head.read_text().strip() == target
         ):

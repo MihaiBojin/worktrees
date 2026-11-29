@@ -19,12 +19,13 @@ def update(world, *flags, network=None) -> subprocess.CompletedProcess[str]:
     )
 
 
-def diverge(world, *, conflict=False) -> tuple[str, str]:
+def diverge(world, *, conflict=False, incoming="main-file") -> tuple[str, str]:
     bare = upstream(world)
     world.git("switch", "-qc", "review")
     before = world.commit("change", "review\n")
     other = other_clone(world, bare)
-    target = world.commit("change" if conflict else "main-file", "main\n", at=other)
+    (other / incoming).parent.mkdir(parents=True, exist_ok=True)
+    target = world.commit("change" if conflict else incoming, "main\n", at=other)
     world.git("push", "origin", "main", at=other)
     return before, target
 
@@ -162,14 +163,12 @@ def test_forge_read_failure_leaves_the_branch_untouched(world, network):
     assert world.git("rev-parse", "HEAD") == before
 
 
-@pytest.mark.parametrize("conflict", [True, False])
-def test_the_configured_signing_key_signs_the_merge(world, conflict):
+def configure_signing(world) -> None:
     import shutil
 
     keygen = shutil.which("ssh-keygen")
     if not keygen:
         pytest.skip("the Git SSH signing backend needs ssh-keygen")
-    diverge(world, conflict=conflict)
     key = world.root / "test-signing-key"
     subprocess.run(
         [keygen, "-q", "-t", "ed25519", "-N", "", "-f", str(key)], check=True
@@ -177,6 +176,12 @@ def test_the_configured_signing_key_signs_the_merge(world, conflict):
     world.git("config", "gpg.format", "ssh")
     world.git("config", "user.signingkey", str(key))
     world.git("config", "commit.gpgsign", "true")
+
+
+@pytest.mark.parametrize("conflict", [True, False])
+def test_the_configured_signing_key_signs_the_merge(world, conflict):
+    diverge(world, conflict=conflict)
+    configure_signing(world)
     p = update(world)
     if conflict:
         assert p.returncode == 1, p.stderr
@@ -245,3 +250,59 @@ def test_merge_started_during_fetch_stays_with_its_owner(world, monkeypatch):
         command.update(None)
     assert update(world, "--abort").returncode == 3
     assert world.git("rev-parse", "MERGE_HEAD") == world.git("rev-parse", "origin/main")
+
+
+@pytest.mark.parametrize(
+    ("incoming", "precious"),
+    [("BUILD.LOG", "build.log"), ("BUILD/file", "build"), ("BUILD", "build/file")],
+)
+def test_case_alias_preserves_ignored_data(world, incoming, precious):
+    probe = world.root / "case-probe"
+    probe.touch()
+    if not (world.root / "CASE-PROBE").exists():
+        pytest.skip("requires a case-insensitive filesystem")
+    before, _ = diverge(world, incoming=incoming)
+    ignored = world.repo / precious
+    ignored.parent.mkdir(exist_ok=True)
+    ignored.write_text("precious\n")
+    (world.repo / ".git/info/exclude").write_text(precious + "\n")
+    p = update(world)
+    assert p.returncode == 3, p.stderr
+    assert ignored.read_text() == "precious\n"
+    assert world.git("rev-parse", "HEAD") == before
+
+
+@pytest.mark.parametrize("finish", ["--continue", "--abort"])
+def test_signing_failure_leaves_an_owned_merge(world, finish):
+    before, target = diverge(world)
+    configure_signing(world)
+    world.git("config", "gpg.ssh.program", "/usr/bin/false")
+    p = update(world)
+    assert p.returncode != 0 and "failed to write commit object" in p.stderr
+    assert world.git("rev-parse", "MERGE_HEAD") == target
+    world.git("config", "--unset", "gpg.ssh.program")
+    p = update(world, finish)
+    assert p.returncode == 0, p.stderr
+    if finish == "--abort":
+        assert world.git("rev-parse", "HEAD") == before
+    else:
+        assert world.git("rev-parse", "HEAD^1") == before
+        assert world.git("rev-parse", "HEAD^2") == target
+        assert "gpgsig -----BEGIN SSH SIGNATURE-----" in world.git(
+            "cat-file", "-p", "HEAD"
+        )
+
+
+def test_maintained_target_without_a_review_uses_its_fetched_tip(world, network):
+    from test_fast_forward import open_row
+
+    open_stack(world, network)
+    child = world.git("rev-parse", "child")
+    target = world.git("rev-parse", "parent")
+    world.git("update-ref", "refs/remotes/origin/release", target)
+    world.git("update-ref", "refs/remotes/origin/child", child)
+    network.answer({"child": [open_row("child", child, "release", 19)], "release": []})
+    p = update(world, network=network)
+    assert p.returncode == 0, p.stderr
+    assert world.git("rev-parse", "HEAD^1") == child
+    assert world.git("rev-parse", "HEAD^2") == target
