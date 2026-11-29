@@ -8,13 +8,9 @@ run-name: Release ${{ inputs.version && format('v{0}', inputs.version) || github
 #   build -> tag -> publish -> release -> list
 #                           \-> verify
 #
-# A release is a version bump merged into main, then published one of two
-# ways, as .releasetools.yaml's release.trigger lists them. Pushing the signed
-# tag v<version> on the release commit starts this workflow. Or a dispatch
-# names the version and the release commit, and the tag job creates the tag
-# once build has passed, before anything is uploaded. Either way the
-# irreversible step is the last one and everything before it is a normal
-# reviewed change.
+# The configured release dispatch names the version and its merge commit.
+# The tag job creates the tag after build passes. A pushed version tag also
+# starts this workflow.
 #
 # There is no TestPyPI rehearsal. testpypi.yml publishes every commit on main
 # there as <version>.post<epoch> and installs it back, so the tree this tag

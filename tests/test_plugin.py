@@ -662,15 +662,22 @@ def test_codex_rules_forbid_raw_publishing_commands(command: str) -> None:
         ("gw push --json", "allow"),
         ("gw fast-forward --continue --json", "allow"),
         ("gw merge 41 --match-head-commit abc --json", "allow"),
+        ("node /installed/agent-tags.mjs publish --commit " + "a" * 40, "allow"),
+        ("node /repo/agent-tags.mjs publish --commit " + "a" * 40, None),
+        ("node /installed/agent-tags.mjs publish --tag v1.0.0", None),
     ],
 )
 def test_codex_evaluates_publishing_rules(
-    tmp_path: Path, command: str, decision: str
+    tmp_path: Path, command: str, decision: str | None
 ) -> None:
     rules = tmp_path / "worktrees.rules"
     rules.write_text(_codex_source())
     other = tmp_path / "other.rules"
-    other.write_text('prefix_rule(pattern=[["git", "gh"]], decision="allow")\n')
+    other.write_text(
+        'prefix_rule(pattern=[["git", "gh"]], decision="allow")\n'
+        'prefix_rule(pattern=["node", "/installed/agent-tags.mjs", '
+        '"publish", "--commit"], decision="allow")\n'
+    )
     p = subprocess.run(
         [
             "codex",
@@ -987,6 +994,65 @@ def _run_jq(flags: list[str], program: str, piped: str, **args: str) -> str:
         ["jq", *flags, program], input=piped, capture_output=True, text=True, check=True
     )
     return proc.stdout
+
+
+@pytest.mark.parametrize(
+    ("command", "receipt", "expected"),
+    [
+        ("github", {"state": "OPEN", "mergeCommit": {"oid": "a" * 40}}, ""),
+        ("github", {"state": "MERGED", "mergeCommit": {"oid": "b" * 40}}, "b" * 40),
+        ("github", {"state": "MERGED", "mergeCommit": None}, ""),
+        ("gitlab", {"state": "opened", "merge_commit_sha": "c" * 40}, ""),
+        ("gitlab", {"state": "merged", "sha": "a" * 40}, ""),
+        ("gitlab", {"state": "merged", "squash_commit_sha": "bad"}, ""),
+        ("gitlab", {"state": "merged", "squash_commit_sha": "d" * 40}, "d" * 40),
+        (
+            "gitlab",
+            {
+                "state": "merged",
+                "merge_commit_sha": "e" * 40,
+                "squash_commit_sha": "f" * 40,
+            },
+            "e" * 40,
+        ),
+    ],
+)
+def test_ship_it_reads_the_landed_commit(command, receipt, expected) -> None:
+    read = {
+        "github": "gh pr view NUMBER --repo 'REPOSITORY' --json state,mergeCommit",
+        "gitlab": "glab mr view NUMBER --repo 'REPOSITORY' --output json",
+    }[command]
+    flags, program = _skill_filter("ship-it", read)
+    assert _run_jq(flags, program, json.dumps(receipt)).strip() == expected
+
+
+@pytest.mark.parametrize("status", ["failed", "pending", "enqueued"])
+def test_ship_it_keeps_earlier_receipts_in_a_partial_batch(status) -> None:
+    merged = [{"number": 41, "sha": "a" * 40}, {"number": 42, "sha": None}]
+    result = {
+        "merged": merged,
+        "status": status,
+        "sha": "b" * 40,
+        "remaining": [{"number": 43, "headSha": "c" * 40}],
+    }
+    flags, program = _skill_filter("ship-it", "cat RESULT")
+    assert json.loads(_run_jq(flags, program, json.dumps(result))) == merged
+    result["merged"] = []
+    assert json.loads(_run_jq(flags, program, json.dumps(result))) == []
+
+
+def test_worktrees_grants_no_release_publisher() -> None:
+    allow = json.loads(RULES.read_text())["permissions"]["allow"]
+    for command in (
+        "node /installed/release/bin/agent-tags.mjs publish --commit " + "a" * 40,
+        "node /project/agent-tags.mjs publish --commit " + "a" * 40,
+        "gh workflow run publish.yml",
+        "git tag --sign v1.0.0",
+        "git push origin refs/tags/v1.0.0",
+    ):
+        assert not _covers(_tools(SHIP_IT), command)
+        assert not _covers([rule.replace(" *)", ":*)") for rule in allow], command)
+        assert _codex_decision(command) != "allow"
 
 
 def test_ship_it_finds_the_checkout_holding_the_head_branch(world) -> None:

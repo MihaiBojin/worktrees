@@ -24,6 +24,9 @@ the reader's time: what was chosen, and what the alternative failed to do.
 `gw update` merges the fetched review target into the current branch.
 `ship-it --update=merge` uses it with `gw push --ff-only` to preserve branch commits.
 
+`ship-it` publishes exact signed version tags for confirmed merges in repositories
+that opt into `after-merge`. A resumed publication uses the original merge commits.
+
 ### Changed
 
 The `ship-it` skill runs branch and worktree cleanup only when requested.

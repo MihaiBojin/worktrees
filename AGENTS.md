@@ -169,8 +169,13 @@ leaves it in progress, at exit 1 with the stopped commit and files in
 only fast-forwards.
 [fast-forward](docs/commands/fast-forward.md) gives the order of the checks.
 
-`gw push` fetches the default remote on every run and pushes the branch
-checked out: `--set-upstream` when the remote lacks it, otherwise
+`gw update` merges the fetched review target into a clean branch. It records the
+merge it started so `--continue` can finish it after a conflict. The head branch
+uses `gw fast-forward`. [Update](docs/commands/update.md) describes the refusals.
+
+`gw push --ff-only` fetches and requires the remote tip to be an ancestor
+of the branch, then makes a normal push. The default `gw push` fetches the
+default remote on every run and pushes the branch checked out: `--set-upstream` when the remote lacks it, otherwise
 `--force-with-lease=refs/heads/BRANCH:SHA` on the sha the fetch read.
 Two checks come first. `push.only_there` lists the remote copy's commits
 that neither the branch nor the head ref holds by sha or patch-id, outside
@@ -249,7 +254,7 @@ assumes a plugin root or a checkout at a known path.
 | `ci-checks` | `gw ci-checks --json`, `--wait` to wait without polling |
 | `describe-pr` | checks a review's title and body against its diff, and edits them |
 | `prune` | `gw prune --json` and `gw branch status --json`, then the removals approved |
-| `ship-it` | commits, `fast-forward`, `gw push`, `gh pr create`, `gw stack-link` for a stacked branch on GitHub, `describe-pr`, `ci-checks`, fixes on the branch, `gw merge` on GitHub or `glab mr merge` on GitLab, then `fast-forward` in the head branch's checkout, unassisted, for this checkout or each branch it is named; given numbers, those open reviews from `ci-checks` on |
+| `ship-it` | ships branches or numbered reviews through CI and merge, then syncs the head checkout. `--update=merge` selects `gw update` and `gw push --ff-only`. Repositories with `release.tagging: after-merge` use the installed `release:tag` for exact version tags on confirmed merge SHAs. |
 | `preflight` | `gw preflight --json`, then, after asking, installs the current client's permission rules at user or project scope; project scope also writes the plugin setup in `.claude/settings.json` and `.codex/config.toml` |
 
 `describe-pr` and `ship-it` share `describe-pr/format.md`: the
@@ -286,6 +291,9 @@ skill's commands to never writing `--force`, `--admin`, `--auto`,
 push forms in `preflight/rules.json` and `gh api` calls that name a merge;
 Codex denies every direct `git push` and `gh api` command, regardless of
 trailing arguments.
+The release plugin's explicit preflight supplies its own installed-path publisher
+permission. Worktrees grants no general Node permission. `--hold-merge` holds
+publication, and a tag failure preserves the review number and merge SHA for retry.
 `rights.md` names the limits of prefix rules. A Claude Code deny rule
 matches past a leading assignment, so the conflict loop
 continues a rebase with `gw fast-forward --continue`.
@@ -542,7 +550,7 @@ when eight threads are asking at once.
 default first, updates the default remote's HEAD and queries the forge for
 every local branch tip on eight threads. Every other command but
 `gw version`, `gw list`, `gw ci-checks`, `gw merge`, `gw stack-link`,
-`gw preflight`, `gw fast-forward`, `gw push`, help and completion runs the
+`gw preflight`, `gw fast-forward`, `gw update`, `gw push`, help and completion runs the
 same `sync.run` first when
 `sync.due` says so: the default remote's refs time is null or at least
 `WORKTREES_SYNC_TTL` seconds old, 300 by default. The forge time is not read,
