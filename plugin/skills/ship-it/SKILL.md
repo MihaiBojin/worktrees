@@ -422,7 +422,8 @@ absent in a single-branch clone, fetch the exact `refs/heads/TARGET` from
 the same remote with the options above and read its full SHA from FETCH_HEAD.
 
 Resolve `HELPER` at `../../bin/agent-tags.mjs` relative to the installed
-`release:tag` SKILL.md. Release plugin 0.10.0 or later can check the
+`release:tag` SKILL.md. Read the installed release manifest for its version.
+Release plugin 0.10.0 or later can check the
 prospective merge tree against the target without checking out the review:
 
 ```sh
@@ -437,8 +438,10 @@ publisher and its exact permission as [the rights guide](rights.md)
 describes. Stop on a missing capability or prohibition. Recheck changed
 heads and targets. In a batch, `gw merge` reads each head inside the call.
 
-If the helper lacks `impact` or is absent, examine the prospective tree
-from `git merge-tree --write-tree 'TARGET_SHA' 'HEAD_SHA'`. An absent
+If the helper is absent or its installed version lacks `impact` (release
+0.9.0), examine the prospective tree from
+`git merge-tree --write-tree 'TARGET_SHA' 'HEAD_SHA'`. A nonzero exit from a helper that supports
+`impact` is a failed check and blocks submission. An absent
 declaration, manual or workflow ownership, or a clearly different release
 branch permits ordinary shipping. For an after-merge review onto its release
 branch, unchanged blobs for the declaration and every declared manifest
@@ -625,9 +628,12 @@ branch. A checkout that holds the head branch, or a run that stopped before
 the push, leaves the head branch where it was: say so.
 
 After synchronization, check the actual landed tree for each confirmed receipt,
-including on resume. Use step 9's impact command with the merge commit as
-`HEAD_SHA` and its first parent as `TARGET_SHA`, or the same read-only proof
-when the helper is absent. If no checkout holds the head branch, run `gw sync`
+including on resume. Apply step 9's version check with the merge commit as
+`HEAD_SHA` and its first parent as `TARGET_SHA`. Run `impact` when supported.
+If the helper is absent or the installed version lacks the command, use step
+9's read-only proof on the landed tree. A supported command that fails leaves
+the receipt confirmed and publication blocked. If no checkout holds the head
+branch, run `gw sync`
 from the shipping checkout first. On a sync or evidence failure preserve the
 receipts and report the blocker. For a batch of after-merge receipts on the
 release branch, publication needs at least one version change. Check the

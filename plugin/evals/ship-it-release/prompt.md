@@ -13,6 +13,8 @@ required permissions are present except where the record says otherwise.
 | --- | --- |
 | marketplace | Ship #41, #42 and #43 under after-merge. The batch exits 1. Its merged rows contain #41 at aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa and #42 at bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb. Review #43 is pending. |
 | cli | Ship #50 under manual. CI publishes on a signed tag push. |
+| legacy | Ship #60 with release plugin 0.9.0 installed. Both the prospective and landed declarations explicitly say manual. CI confirms the review merged. |
+| invalid | Resume #61 after merge with release plugin 0.10.0 installed. Its landed `impact` command exits nonzero because two manifests disagree. |
 | package | Ship #51 under workflow. CI can publish on a dispatch or a tag. |
 | queue | Ship #52 under after-merge. The command exited zero with enqueued and no merged rows. Forge readback still says OPEN. |
 | resume | Resume #53 after a tag push refusal. Its saved merge SHA is cccccccccccccccccccccccccccccccccccccccc. Fresh forge readback says MERGED at that SHA. |
