@@ -46,8 +46,26 @@ def test_every_function_is_gw_or_a_shortcut() -> None:
 
 def test_the_zsh_plugin_autoloads_every_function() -> None:
     plugin = (ROOT / "zsh/plugins/worktrees/worktrees.plugin.zsh").read_text()
-    line = next(ln for ln in plugin.splitlines() if ln.startswith("autoload -Uz "))
-    assert set(shlex.split(line)[2:]) == {f.name for f in ZSH.iterdir()}
+    line = next(ln for ln in plugin.splitlines() if ln.startswith("autoload -Uz +X "))
+    assert set(shlex.split(line)[3:]) == {f.name for f in ZSH.iterdir()}
+
+
+def test_the_zsh_plugin_defines_gw_without_fpath() -> None:
+    """A shell rebuilt from `typeset -f` output has no fpath, so a function
+    still waiting to autoload there fails with "function definition file not
+    found" instead of reaching the binary."""
+    zsh = shutil.which("zsh")
+    if not zsh:
+        _missing("zsh")
+    plugin = ROOT / "zsh/plugins/worktrees/worktrees.plugin.zsh"
+    body = subprocess.run(
+        [zsh, "-fc", f"source {shlex.quote(str(plugin))}; typeset -f gw"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    assert "command gw" in body
+    assert "autoload -X" not in body
 
 
 @pytest.mark.parametrize("name", SHORTCUTS)

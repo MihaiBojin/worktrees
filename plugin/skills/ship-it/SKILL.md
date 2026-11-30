@@ -604,7 +604,7 @@ gw list --json | jq -c '(.head.ref // "" | sub("^refs/remotes/[^/]+/|^refs/heads
 
 A null `path` means no checkout holds it, and nothing needs moving. Else
 follow [the fast-forward skill](../fast-forward/SKILL.md) in that
-checkout, with `(cd 'PATH' && gw sync && command gw fast-forward --json)`. On the head
+checkout, with `(cd 'PATH' && gw sync && gw fast-forward --json)`. On the head
 branch it only fast-forwards. If the branch is ahead of the remote, report the
 refusal and leave the branch where it is. Run branch or worktree cleanup only
 when the user requests it. This worktree stays on the last branch it shipped.

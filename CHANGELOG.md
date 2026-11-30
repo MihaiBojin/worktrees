@@ -35,6 +35,13 @@ The `ship-it` skill runs branch and worktree cleanup only when requested.
 
 Branch pushes leave annotated tags local even when Git enables `push.followTags`.
 
+The zsh plugin loads its function bodies at startup. Claude Code copies a
+shell's functions into the shell it runs commands in, without `fpath`, so a
+`gw` still waiting to autoload failed there with "function definition file not
+found". Agents then typed `command gw`, which no `Bash(gw ...)` permission rule
+matches. `ship-it` runs `gw fast-forward` rather than `command gw fast-forward`
+in its last step for the same reason.
+
 ## 0.14.0 - 2026-11-22
 
 ### Added
