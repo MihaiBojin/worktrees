@@ -500,9 +500,10 @@ def test_a_detached_worktree_is_named_not_mistaken(world) -> None:
         ("update-ref", "--stdin"),
     ],
 )
-def test_the_guard_refuses(argv) -> None:
+@pytest.mark.parametrize("config", [(), ("-c", "remote.origin.mirror=false")])
+def test_the_guard_refuses(argv, config) -> None:
     with pytest.raises(Refused):
-        guard(argv)
+        guard((*config, *argv))
 
 
 def test_a_forced_fetch_refspec_takes_a_local_branch(world) -> None:

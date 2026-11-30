@@ -21,6 +21,8 @@ the reader's time: what was chosen, and what the alternative failed to do.
 
 ### Added
 
+`gw push --tag NAME` publishes one existing local tag to the default remote, including prefixed tags. It preserves annotations and signatures, refuses conflicting remote tags, and verifies publication. Tag publication requires Git 2.46 or newer.
+
 `gw update` merges the fetched review target into the current branch.
 `ship-it --update=merge` uses it with `gw push --ff-only` to preserve branch commits.
 

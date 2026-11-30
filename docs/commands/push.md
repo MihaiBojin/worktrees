@@ -1,15 +1,17 @@
 # worktrees push
 
 `gw push` sends the branch you stand on to the default remote, and the
-shell plugin's `gwpu` runs it.
+shell plugin's `gwpu` runs it. `gw push --tag NAME` publishes one existing
+local tag to that remote. Both forms require network access.
 
 ```console
 gw push
 gw push --json
 gw push --replace
+gw push --tag release/v1.2.3 --json
 ```
 
-It fetches the default remote first, whatever `WORKTREES_SYNC_TTL` says,
+A branch push fetches the default remote first, whatever `WORKTREES_SYNC_TTL` says,
 since both checks below judge the remote copy as it is now. A failed fetch
 is a refusal. A branch the remote lacks is pushed with
 `git push --no-follow-tags --set-upstream REMOTE BRANCH`. One the remote has is pushed with
@@ -20,7 +22,7 @@ git. A branch the remote already holds at the same commit pushes nothing.
 `gw push --ff-only` requires the fetched remote tip to be an ancestor of
 the local branch. It applies both checks below and sends an ordinary push.
 Git rejects an incompatible remote change that arrives after the fetch.
-The parser rejects `--ff-only` together with `--replace`.
+The parser permits only one of `--ff-only`, `--replace` and `--tag NAME`.
 
 ## Two checks
 
@@ -91,13 +93,13 @@ of them is merged.
 
 ## Refusals
 
-The head branch, a detached HEAD, a repository with no default remote and a
-head ref that does not resolve are refused before the fetch.
+A branch push refuses the head branch, a detached HEAD, a repository with no
+default remote and a head ref that does not resolve before the fetch.
 `WORKTREES_OFFLINE` refuses it too, as it does `gw sync`.
 
 ## JSON
 
-`--json` prints an object with `head`, `lastSync` and these fields:
+A branch push with `--json` prints an object with `head`, `lastSync` and these fields:
 
 | field | holds |
 | --- | --- |
@@ -112,3 +114,67 @@ the two checks, with the JSON above and the commits on stderr, or one made
 before the fetch, with nothing on stdout. Exit 1 is a push git rejected,
 with the JSON above. `-q` keeps the JSON and every failure and drops the
 summary line and the progress.
+
+
+## Publish one tag
+
+```console
+gw push --tag release/v1.2.3 --json
+```
+
+`--tag` requires Git 2.46 or newer. `NAME` is an exact local tag name,
+including any prefix. The tag must exist
+before the command runs. Publication works from the head branch or a detached
+HEAD and does not require a clean working tree. The command captures the raw
+object ID, preserving an annotated tag's message and signature. It also accepts
+lightweight tags. Creating and verifying a release tag belongs to the release
+workflow.
+
+The command selects the default remote and requires exactly one push destination.
+It refuses mirror remotes. It pins the destination for the remote reads and the
+push, including when the fetch URL differs. It reads the exact remote tag
+without fetching or changing local tags.
+
+| Remote tag | Result |
+| --- | --- |
+| Absent | Push the captured object to `refs/tags/NAME` and verify the remote object |
+| Same object ID | Succeed without a push |
+| Different object ID | Refuse without changing either tag |
+
+Two annotated tags that point at the same commit can have different object IDs.
+They conflict. A concurrent remote creation can also cause Git to reject the
+push. The command never forces a tag update. It sends no branches or additional
+tags, even when `push.followTags` or remote push refspecs are configured.
+Submodule pushes are disabled for this operation.
+
+Git hooks remain enabled. The pre-push hook receives the remote name and the
+pinned URL. Its source-ref field is `OBJECT^{object}`, an expression for the captured
+object that cannot name a branch. Changing the local
+tag during that hook cannot change the transmitted object.
+
+### Tag JSON and exit codes
+
+`--json` includes `head` and `lastSync`, plus these fields:
+
+| field | holds |
+| --- | --- |
+| `tag` | the requested tag name |
+| `remote` | the default remote name |
+| `destination` | its resolved push URL |
+| `object` | the captured local object ID, without peeling an annotated tag |
+| `pushed` | the object confirmed at the remote after a push; empty otherwise |
+| `previous` | the remote object before the push; empty when absent |
+| `refused` | `tag-conflict`, `remote-unreadable`, `publication-unconfirmed`, Git's rejection reason, or empty on success |
+
+Exit 0 means the remote holds the requested object, either from this push or
+already present. Exit 3 means a precondition failed. Invalid or missing tags,
+symbolic tag refs and unsuitable remote configuration fail before the JSON
+result exists. A conflicting or unreadable remote tag includes that result.
+
+Exit 1 means the push failed or publication could not be confirmed.
+The command checks the remote even when Git reports a push error. If the tag
+is present, `pushed` contains its object ID and `refused` reports that publication
+succeeded despite the error. A lost
+connection during verification can leave the tag published with `pushed` empty
+and `refused: "publication-unconfirmed"`. Check the remote before retrying.
+`-q` suppresses the summary and progress while retaining JSON and failures.

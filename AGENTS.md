@@ -190,6 +190,14 @@ refusal nothing lifts, and names `gw fast-forward`. `--force-if-includes` is not
 ignores it beside an explicit lease, and the first check asks what it
 would. [Push](docs/commands/push.md) has the outputs.
 
+`gw push --tag NAME` calls `push.push_tag` without the branch checks or a fetch.
+It captures the raw local tag object and pins the default remote's single push
+URL for both inspection and publication. Mirror remotes are refused. An identical
+remote object succeeds without pushing; a different object is refused. The push
+uses the captured object ID as its source and verifies the remote tag afterwards.
+`--no-follow-tags` and `--recurse-submodules=no` limit publication to that tag.
+`--tag` is mutually exclusive with `--replace` and `--ff-only`.
+
 ## Where shell code goes
 
 Fisher copies `functions/`, `completions/` and `conf.d/` from the repository

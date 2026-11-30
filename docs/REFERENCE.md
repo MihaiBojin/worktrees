@@ -445,6 +445,12 @@ fields of [its `--json` result](commands/push.md): `branch`, `remote`,
 `pushed`, `previous` and `refused`, strings. It adds `replace`, true when
 `--replace` was given.
 
+`push-tag.outcome` records the [tag publication result](commands/push.md#tag-json-and-exit-codes).
+Its string fields are `tag`, `remote`, `destination`, `object`, `pushed`,
+`previous` and `refused`. It is emitted after inspecting the remote, including
+when that inspection fails. Local tag and remote configuration refusals happen
+before a result exists.
+
 `merge.outcome`, one for each merge call `gw merge` made or refused, carries
 `number`, a number, `head`, the SHA it was asked to merge at, and the fields
 of [its `--json` result](commands/merge.md): `status` and `message`,

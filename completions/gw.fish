@@ -78,6 +78,7 @@ complete -c gw -n '__worktrees_on update' -l abort -d 'restore the pre-update ch
 complete -c gw -n '__worktrees_on update' -l json -d 'the result as data'
 complete -c gw -n '__worktrees_on update' -s h -l help -d 'show the help and exit'
 
+complete -c gw -n '__worktrees_on push' -l tag -x -d 'publish one existing local tag'
 complete -c gw -n '__worktrees_on push' -l ff-only -d 'require a fast-forward push'
 complete -c gw -n '__worktrees_on push' -l replace -d 'push over commits only the remote copy holds'
 complete -c gw -n '__worktrees_on push' -l json -d 'the result as data'

@@ -1,4 +1,4 @@
-"""Push the branch this checkout is on to the default remote.
+"""Push the current branch or one explicit tag to the default remote.
 
 A branch the remote lacks is pushed with `--set-upstream`. One it has is
 pushed over its remote copy under a lease that names the commit the fetch
@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import itertools
 import os
+import uuid
 from dataclasses import asdict, dataclass
 
 from . import fast_forward, merged, render, sync
@@ -41,6 +42,31 @@ def push_over(lease: str, remote: str, refspec: str) -> None:
     """Replace a branch's remote copy, only while it is the commit named."""
 
 
+@git("check-ref-format $ref", ok=(0, 1))
+def tag_ref_format(ref: str) -> None:
+    """Whether the complete tag ref has a valid name."""
+
+
+@git("for-each-ref --format='%(refname)%00%(objectname)%00%(symref)' -- $ref")
+def tag_object(ref: str) -> None:
+    """Tag refs with their raw objects and symbolic targets."""
+
+
+@git("$*config remote get-url --push --all -- $remote")
+def push_urls(remote: str, config: tuple[str, ...] = ()) -> None:
+    """Every resolved push destination of a named remote."""
+
+
+@git(
+    "$*config push --porcelain --no-follow-tags --recurse-submodules=no "
+    "-- $remote $object^{object}:$ref",
+    ok=(0, 1, 128),
+    mutates=True,
+)
+def send_tag(remote: str, object: str, ref: str, config: tuple[str, ...]) -> None:
+    """Create one remote tag from the captured object without replacing a tag."""
+
+
 @dataclass
 class Pushed:
     """What one run sent, or why it sent nothing."""
@@ -55,10 +81,26 @@ class Pushed:
         return asdict(self)
 
 
-class Rejected(Exception):
-    """git refused the push itself, after both checks passed."""
+@dataclass
+class TagPushed:
+    """The tag object requested and the publication that was confirmed."""
 
-    def __init__(self, result: Pushed) -> None:
+    tag: str
+    remote: str
+    destination: str
+    object: str
+    pushed: str = ""
+    previous: str = ""
+    refused: str = ""
+
+    def data(self) -> dict:
+        return asdict(self)
+
+
+class Rejected(Exception):
+    """The push failed or its result could not be confirmed."""
+
+    def __init__(self, result: Pushed | TagPushed) -> None:
         super().__init__(result.refused)
         self.result = result
 
@@ -66,7 +108,7 @@ class Rejected(Exception):
 class Withheld(Exception):
     """A check refused the push; `result` says what was read."""
 
-    def __init__(self, result: Pushed, message: str) -> None:
+    def __init__(self, result: Pushed | TagPushed, message: str) -> None:
         super().__init__(message)
         self.result = result
 
@@ -155,6 +197,90 @@ def push(
         result.refused = fast_forward.rejected(sent)
         raise Rejected(result)
     result.pushed = tip
+    return result
+
+
+def push_tag(tag: str, repo: str | os.PathLike[str] | None = None) -> TagPushed:
+    """Publish one existing tag, preserving its object and the remote's tags."""
+    if sync.offline():
+        raise Refused(f"gw push uses the network, and {sync.OFFLINE} is set")
+    ref = f"refs/tags/{tag}"
+    if not tag_ref_format(ref, repo=repo):
+        raise Refused(f"invalid tag name: {tag!r}")
+    object = ""
+    for line in tag_object(ref, repo=repo).lines:
+        name, oid, symbolic = line.split("\0")
+        if name == ref:
+            if symbolic:
+                raise Refused(f"{ref} is symbolic; an existing tag object is required")
+            object = oid
+    if not object:
+        raise Refused(f"local tag {tag!r} does not exist")
+    remote = R.remote(repo=repo)
+    if not remote:
+        raise Refused("there is no default remote to push to")
+    if R.config_bool(f"remote.{remote}.mirror", repo=repo).value == "true":
+        raise Refused(f"{remote} is a mirror remote; refusing tag publication")
+    urls = push_urls(remote, repo=repo).lines
+    if len(urls) != 1 or not urls[0]:
+        raise Refused(f"{remote} must have exactly one push destination")
+    destination = urls[0]
+    # Git rewrites once, so strip a unique prefix to prevent a second rewrite.
+    prefix = f"gw-push-tag:{uuid.uuid4().hex}:"
+    pinned = prefix + destination
+    config = (
+        "-c",
+        f"url..insteadOf={prefix}",
+        "-c",
+        f"remote.{remote}.url=",
+        "-c",
+        f"remote.{remote}.url={pinned}",
+        "-c",
+        f"remote.{remote}.pushurl=",
+        "-c",
+        f"remote.{remote}.pushurl={pinned}",
+        "-c",
+        f"remote.{remote}.mirror=false",
+    )
+    if push_urls(remote, config, repo=repo).lines != [destination]:
+        raise Refused(
+            f"could not pin {remote} to its push destination; "
+            "tag publication requires Git 2.46 or newer"
+        )
+    result = TagPushed(tag, remote, destination, object)
+    try:
+        result.previous = R.advertised_object(remote, ref, repo, config=config)
+    except Refused as exc:
+        result.refused = "remote-unreadable"
+        raise Withheld(result, str(exc)) from exc
+    if result.previous == object:
+        return result
+    if result.previous:
+        result.refused = "tag-conflict"
+        raise Withheld(
+            result,
+            f"{remote} already holds {ref} at {result.previous}; "
+            f"local object is {object}",
+        )
+    sent = send_tag(remote, object, ref, config, repo=repo)
+    try:
+        confirmed = R.advertised_object(remote, ref, repo, config=config)
+    except Refused:
+        confirmed = None
+    if confirmed == object:
+        result.pushed = object
+    if not sent:
+        reason = fast_forward.rejected(sent)
+        if result.pushed:
+            result.refused = f"tag published, but {reason}"
+        elif confirmed is None:
+            result.refused = f"publication-unconfirmed: {reason}"
+        else:
+            result.refused = reason
+        raise Rejected(result)
+    if not result.pushed:
+        result.refused = "publication-unconfirmed"
+        raise Rejected(result)
     return result
 
 

@@ -106,6 +106,7 @@ __worktrees_update() {
 
 __worktrees_push() {
     _arguments -s \
+        '--tag[publish one existing local tag]:tag:' \
         '--ff-only[require a fast-forward push]' \
         '--replace[push over commits only the remote copy holds]' \
         '--json[the result as data]' \

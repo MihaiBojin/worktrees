@@ -420,9 +420,28 @@ def local_sha(ref: str) -> None:
     """The commit a local ref identifies, or no answer."""
 
 
-@git("ls-remote --refs -- $remote $ref", ok=(0, 128))
-def advertised_ref(remote: str, ref: str) -> None:
+@git("$*config ls-remote --refs -- $remote $ref", ok=(0, 128))
+def advertised_ref(remote: str, ref: str, config: tuple[str, ...] = ()) -> None:
     """Read the exact ref from a remote with a restricted fetch refspec."""
+
+
+def advertised_object(
+    remote: str,
+    ref: str,
+    repo: str | os.PathLike[str] | None = None,
+    *,
+    config: tuple[str, ...] = (),
+) -> str:
+    """The exact remote ref's object, without peeling annotated tags."""
+    reply = advertised_ref(remote, ref, config, repo=repo)
+    if not reply:
+        raise Refused(f"could not verify {ref} on {remote}")
+    if not reply.out:
+        return ""
+    sha, _, name = reply.value.partition("\t")
+    if name != ref or not re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", sha):
+        raise Refused(f"unexpected answer for {ref} on {remote}")
+    return sha
 
 
 @git(
@@ -442,14 +461,9 @@ def fetched_tip(
     if specs == [f"+refs/heads/*:refs/remotes/{remote}/*"]:
         return local_sha(f"refs/remotes/{remote}/{branch}", repo=repo).value
     ref = f"refs/heads/{branch}"
-    reply = advertised_ref(remote, ref, repo=repo)
-    if not reply:
-        raise Refused(f"could not verify {branch} on {remote}")
-    if not reply.out:
+    sha = advertised_object(remote, ref, repo=repo)
+    if not sha:
         return ""
-    sha, _, name = reply.value.partition("\t")
-    if name != ref or not re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", sha):
-        raise Refused(f"unexpected answer for {ref} on {remote}")
     if not local_sha(sha, repo=repo).value and not fetch_object(remote, sha, repo=repo):
         raise Refused(f"could not fetch {branch} at {sha}")
     return sha
