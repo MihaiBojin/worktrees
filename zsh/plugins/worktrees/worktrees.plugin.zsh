@@ -7,7 +7,9 @@
 0="${${(M)0:#/*}:-$PWD/$0}"
 
 fpath+=("${0:h}/functions" "${0:h}/completions")
-autoload -Uz gw gwa gwbc gwbp gwbs gwff gwl gwm gwp 'gwp!' gwpa 'gwpa!' gwpu gwr 'gwr!' 'gwrk!' gws
+# +X loads each body now: a shell copied with `typeset -f`, such as the
+# snapshot Claude Code runs commands in, keeps bodies but not fpath.
+autoload -Uz +X gw gwa gwbc gwbp gwbs gwff gwl gwm gwp 'gwp!' gwpa 'gwpa!' gwpu gwr 'gwr!' 'gwrk!' gws
 
 # The release this plugin came from, which `gw --help` and `gw version` compare
 # with their own. Exported, because the environment is all a binary can see
