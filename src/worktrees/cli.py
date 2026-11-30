@@ -1077,6 +1077,7 @@ def run_update(args: argparse.Namespace) -> int:
 
 def _add_push_flags(p: argparse.ArgumentParser) -> None:
     mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--tag", metavar="NAME", help="publish one existing local tag")
     mode.add_argument(
         "--ff-only", action="store_true", help="require a fast-forward push"
     )
@@ -1108,17 +1109,32 @@ def run_push(args: argparse.Namespace) -> int:
     code, message = 0, ""
     try:
         with progress.running(not args.quiet and not args.verbose):
-            result = P.push(args.replace, ff_only=args.ff_only)
+            result: P.Pushed | P.TagPushed = (
+                P.push_tag(args.tag)
+                if args.tag is not None
+                else P.push(args.replace, ff_only=args.ff_only)
+            )
     except P.Withheld as exc:
         code, message, result = 3, str(exc), exc.result
     except P.Rejected as exc:
         code, result = 1, exc.result
-        message = (
-            f"{result.remote} refused {render.branch(result.branch)}: {result.refused}"
+        if isinstance(result, P.TagPushed):
+            message = f"push to {result.remote} failed: {result.refused}"
+        else:
+            branch = render.branch(result.branch)
+            message = f"{result.remote} refused {branch}: {result.refused}"
+        if result.refused.startswith("publication-unconfirmed"):
+            message += (
+                "; the tag may have been published; verify the remote before retrying"
+            )
+    if isinstance(result, P.TagPushed):
+        audit.record("push-tag.outcome", **result.data())
+        target = render.ref(result.tag)
+    else:
+        audit.record(
+            "push.outcome", ff_only=args.ff_only, replace=args.replace, **result.data()
         )
-    audit.record(
-        "push.outcome", ff_only=args.ff_only, replace=args.replace, **result.data()
-    )
+        target = render.branch(result.branch)
     if args.json:
         print(_json(result.data()))
     if code:
@@ -1126,7 +1142,7 @@ def run_push(args: argparse.Namespace) -> int:
         return code
     if not args.json and not args.quiet:
         sha = render.out(result.pushed[:7] or result.previous[:7], YELLOW)
-        where = f"{render.branch(result.branch)} to {result.remote}"
+        where = f"{target} to {result.remote}"
         print(f"pushed {where} at {sha}" if result.pushed else f"{where} is at {sha}")
     return 0
 
@@ -2379,12 +2395,10 @@ _COMMANDS: dict[str, _Command] = {
     "push": _Command(
         run_push,
         _add_push_flags,
-        "push this branch to the default remote",
-        "Fetch the default remote, then push the branch you stand on: as a "
-        "new branch the remote tracks, or over its remote copy under a lease. "
-        "It refuses when the copy holds commits the branch "
-        "lacks, which --replace pushes over, and when the branch still "
-        "carries commits the head branch merged.",
+        "push a branch or tag to the default remote",
+        "Fetch and push this branch with checks for remote work and merged "
+        "commits, or use --tag NAME to publish one existing local tag. "
+        "Tag publication preserves existing remote tags.",
         shortcuts={"gwpu": ""},
     ),
     "ci-checks": _Command(

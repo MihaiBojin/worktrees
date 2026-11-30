@@ -128,7 +128,7 @@ describes its flags. The guides cover these tasks:
 | [`gw branch create NAME`](docs/commands/branch-create.md) | Start a branch in the current checkout |
 | [`gw fast-forward [NAME]`](docs/commands/fast-forward.md) | Update a branch, or continue from a finished branch on a new one |
 | [`gw update`](docs/commands/update.md) | Merge the fetched review target into a clean branch |
-| [`gw push`](docs/commands/push.md) | Push with checks for remote work and previously merged commits |
+| [`gw push [--tag NAME]`](docs/commands/push.md) | Push a checked branch or publish one existing tag |
 | [`gw ci-checks [NUMBER]`](docs/commands/ci-checks.md) | Read or wait for checks on a GitHub pull request or GitLab merge request |
 | [`gw merge NUMBER...`](docs/commands/merge.md) | Squash checked GitHub pull requests, including native stacks |
 | [`gw stack-link NUMBER NUMBER ...`](docs/commands/stack-link.md) | Link GitHub pull requests into a native stack |
@@ -225,8 +225,11 @@ syncing.
 
 `gw fast-forward` fetches the default remote when sync is due and reads
 fresh request evidence when needed. It can fetch again when a merged
-request names a commit missing locally. `gw push` fetches on every run.
+request names a commit missing locally. Branch pushes fetch on every run.
 Both refuse when a required fetch or request query fails.
+`gw push --tag release/v1.2.3` reads the exact tag at the push destination
+and publishes the local tag when absent. It refuses a different remote object.
+Tag publication reads remote refs without fetching them.
 
 Set `WORKTREES_OFFLINE=1` to prevent network access. Local assessment and
 navigation still work; commands that require the network refuse. See

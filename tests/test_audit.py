@@ -1142,3 +1142,27 @@ def test_merge_update_records_full_commit_ids(world):
         target,
         world.git("rev-parse", "HEAD"),
     )
+
+
+def test_tag_push_records_object_and_destination(world):
+    from test_push import upstream
+
+    bare = upstream(world)
+    world.git("tag", "-a", "-m", "release", "release/v1")
+    oid = world.git("rev-parse", "refs/tags/release/v1")
+    for _ in range(2):
+        result = gw(
+            world, "push", "--tag", "release/v1", "--json", WORKTREES_OFFLINE=""
+        )
+        assert result.returncode == 0, result.stderr
+    world.git("tag", "-f", "-m", "different annotation", "release/v1")
+    result = gw(world, "push", "--tag", "release/v1", "--json", WORKTREES_OFFLINE="")
+    assert result.returncode == 3, result.stderr
+
+    rows = named(events(world), "push-tag.outcome")
+    assert len(rows) == 3
+    assert rows[0]["object"] == rows[0]["pushed"] == oid
+    assert rows[0]["destination"] == str(bare)
+    assert rows[1]["previous"] == oid and rows[1]["pushed"] == ""
+    assert rows[2]["refused"] == "tag-conflict"
+    assert not named(events(world), "push.outcome")

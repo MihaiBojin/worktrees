@@ -294,6 +294,8 @@ RULES: tuple[Rule, ...] = (
 
 def guard(argv: Sequence[str]) -> None:
     """Raise Refused for a command that can lose work."""
+    while len(argv) >= 2 and argv[0] == "-c":
+        argv = argv[2:]
     if not argv:
         raise Refused("empty git command")
     head, rest = argv[0], list(argv[1:])

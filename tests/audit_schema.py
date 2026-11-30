@@ -184,6 +184,15 @@ EVENTS: dict[str, dict] = {
         "target": Match(SHA),
         "paths": [str],
     },
+    "push-tag.outcome": {
+        "tag": str,
+        "remote": str,
+        "destination": str,
+        "object": str,
+        "pushed": str,
+        "previous": str,
+        "refused": str,
+    },
     "push.outcome": {
         "ff_only": bool,
         "branch": str,

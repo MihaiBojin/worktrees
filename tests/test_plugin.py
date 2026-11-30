@@ -435,6 +435,7 @@ def test_ship_it_preapproves_publishing_alone() -> None:
         "gw update --json",
         "gw update --continue --json",
         "gw push --ff-only --json",
+        "gw push --tag release/v1 --json",
         "gw ci-checks 41 --wait --json",
         "git add -- README",
         "git commit -m subject",
@@ -698,6 +699,7 @@ def test_codex_rules_forbid_raw_publishing_commands(command: str) -> None:
     [
         *((command, "forbidden") for command in CODEX_FORBIDDEN),
         ("gw push --json", "allow"),
+        ("gw push --tag release/v1 --json", "allow"),
         ("gw fast-forward --continue --json", "allow"),
         ("gw merge 41 --match-head-commit abc --json", "allow"),
         (
@@ -748,6 +750,7 @@ def test_codex_evaluates_publishing_rules(
         "gw update --json",
         "gw update --continue --json",
         "gw push --ff-only --json",
+        "gw push --tag release/v1 --json",
         "gw branch create fix-parser --json",
         "git switch --create fix-parser",
         "git switch --no-guess fix-parser",
