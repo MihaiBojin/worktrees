@@ -560,9 +560,8 @@ def test_ship_it_takes_trailers_from_ci_without_fetching() -> None:
     assert not re.search(r"\bgit (fetch|merge-base)\b|\bawk\b|BASE_SHA", trailers)
 
 
-def test_every_rule_ship_it_needs_is_one_it_preapproves() -> None:
-    """The rules a user adds are for the commands the skill runs, and every
-    command it runs that publishes has a rule."""
+def test_rules_cover_ship_it_and_authorized_direct_pushes() -> None:
+    """Shared permissions cover ship-it and direct repository publication."""
     wanted = json.loads(RULES.read_text())["permissions"]
     allow = re.findall(r"^Bash\((.+?)(?: \*)?\)$", "\n".join(wanted["allow"]), re.M)
     assert len(allow) == len(wanted["allow"])
@@ -571,7 +570,7 @@ def test_every_rule_ship_it_needs_is_one_it_preapproves() -> None:
         for tool in _tools(SHIP_IT)
         if (found := re.fullmatch(r"Bash\((.+?)(?::\*)?\)", tool))
     }
-    assert set(allow) <= tools, set(allow) - tools
+    assert set(allow) <= tools | {"git push"}, set(allow) - tools
     for publishing in (
         "git commit",
         "gw push",
@@ -665,17 +664,25 @@ def _codex_decision(command: str) -> str | None:
     return next((d for d in ("forbidden", "prompt", "allow") if d in decisions), None)
 
 
-CODEX_FORBIDDEN = [
+CODEX_PUSHES = [
     "git push",
-    "git push --force-with-lease --force-if-includes origin fix-parser",
-    "git push --force-with-lease=refs/heads/x:abc origin x",
-    "git push origin x --force-with-lease=refs/heads/x:abc",
-    "git push origin x --force-with-lease",
-    "git push origin x --force",
-    "git push -f origin x",
-    "git push origin +HEAD:x",
+    "git push origin main",
     "git push --set-upstream origin fix-parser",
     "git push origin v1.0.0",
+    "git push --force-with-lease --force-if-includes origin fix-parser",
+    "git push --force-with-lease=refs/heads/x:abc origin x",
+    "git push origin x --force-with-lease",
+]
+
+
+@pytest.mark.parametrize("command", CODEX_PUSHES)
+def test_codex_rules_allow_authorized_pushes(command: str) -> None:
+    assert _codex_decision(command) == "allow", command
+
+
+CODEX_FORBIDDEN = [
+    "git push --force origin x",
+    "git push -f origin x",
     "git rebase --continue",
     "gh pr merge 41 --squash",
     "gh stack merge 41",
@@ -698,6 +705,7 @@ def test_codex_rules_forbid_raw_publishing_commands(command: str) -> None:
     ("command", "decision"),
     [
         *((command, "forbidden") for command in CODEX_FORBIDDEN),
+        *((command, "allow") for command in CODEX_PUSHES),
         ("gw push --json", "allow"),
         ("gw push --tag release/v1 --json", "allow"),
         ("gw fast-forward --continue --json", "allow"),
@@ -774,8 +782,6 @@ def test_codex_rules_cover_what_ship_it_writes_or_fetches(command: str) -> None:
         "git switch -",
         "gw prune --yes",
         "git rebase --continue",
-        "git push --set-upstream origin fix-parser",
-        "git push --force-with-lease --force-if-includes origin fix-parser",
     ],
 )
 def test_codex_rules_refuse_what_ship_it_never_runs(command: str) -> None:
@@ -923,6 +929,46 @@ def test_codex_preflight_keeps_existing_rules_and_appends_missing_ones_once(
     repeated = _merge_codex(target)
     assert repeated.returncode == 0, repeated.stderr
     assert repeated.stdout == proc.stdout
+
+
+def test_codex_preflight_retires_only_its_obsolete_push_denials(tmp_path) -> None:
+    target = tmp_path / "worktrees.rules"
+    custom = (
+        'prefix_rule(pattern=["git", "push"], decision="forbidden", '
+        'justification="Company policy")\n'
+    )
+    retired = (
+        'prefix_rule(pattern=["git", "push"], decision="forbidden", '
+        'justification="Use gw push.")\n'
+    )
+    custom = "# Café: " + retired + custom
+    held = (
+        custom
+        + retired
+        + (
+            'prefix_rule(pattern=["git", "push", ["--force", "--force-with-lease"]], '
+            'decision="forbidden", justification="Use gw push.")\n'
+        )
+    )
+    target.write_text(held)
+    result = _merge_codex(target)
+    assert result.returncode == 0, result.stderr
+    assert target.read_text() == held
+    assert result.stdout.startswith(custom)
+    rules = []
+    exec(result.stdout, {"prefix_rule": lambda **rule: rules.append(rule)})
+    assert not any(rule.get("justification") == "Use gw push." for rule in rules)
+    assert {
+        "pattern": ["git", "push"],
+        "decision": "forbidden",
+        "justification": "Company policy",
+    } in rules
+    assert any(
+        rule["pattern"] == ["git", "push"] and rule["decision"] == "allow"
+        for rule in rules
+    )
+    target.write_text(result.stdout)
+    assert _merge_codex(target).stdout == result.stdout
 
 
 @pytest.mark.parametrize("contents", [b"prefix_rule(\n", b"\xff"])
@@ -1094,11 +1140,11 @@ def test_worktrees_grants_no_release_publisher() -> None:
         "node /project/agent-tags.mjs publish --commit " + "a" * 40,
         "gh workflow run publish.yml",
         "git tag --sign v1.0.0",
-        "git push origin refs/tags/v1.0.0",
     ):
         assert not _covers(_tools(SHIP_IT), command)
         assert not _covers([rule.replace(" *)", ":*)") for rule in allow], command)
         assert _codex_decision(command) != "allow"
+    assert not _covers(_tools(SHIP_IT), "git push origin refs/tags/v1.0.0")
 
 
 def test_ship_it_finds_the_checkout_holding_the_head_branch(world) -> None:

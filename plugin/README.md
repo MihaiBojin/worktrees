@@ -86,11 +86,12 @@ edits a pull request's title and body, `fast-forward` runs
 `gw fast-forward` and its conflict loop, and `ship-it` commits, pushes,
 opens and edits the pull request, reruns CI and merges. No skill
 pre-approves a removal, and outside `ship-it` nothing pre-approves a merge,
-a push or a CI rerun: those reach the client's own permission prompt. Every branch push
+a push or a CI rerun: those follow the client's permission rules. Every branch push in a skill
 goes through `gw push`, which refuses one that would delete a commit only
-the remote holds or bring back commits the head branch merged; the rules
-deny a raw `git push --force-with-lease`, `git rebase`, `gh pr merge`,
-`gh stack merge` and a `gh api` call that names a merge.
+the remote holds or bring back commits the head branch merged. The shared
+rules allow ordinary `git push` for authorized publication under repository
+policy. Both clients deny raw rebases and merges. Their force-push and API
+restrictions are described in [the permission rules](skills/ship-it/rights.md).
 
 A skill's own pre-approval does not reach far enough for `ship-it`. In
 Claude Code it lasts only the turn that invoked the skill, and auto mode

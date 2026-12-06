@@ -35,7 +35,7 @@ can contain unreleased changes.
 With [Fisher](https://github.com/jorgebucaran/fisher) installed, run:
 
 ```fish
-fisher install MihaiBojin/worktrees@v0.15.0
+fisher install MihaiBojin/worktrees@v0.16.0
 ```
 
 To change release, edit the tag in `$__fish_config_dir/fish_plugins`, then
@@ -47,7 +47,7 @@ With [Antidote](https://antidote.sh/) installed, add this line to its plugin
 list, normally `~/.zsh_plugins.txt`, and open a new shell:
 
 ```text
-MihaiBojin/worktrees branch:v0.15.0 path:zsh/plugins/worktrees
+MihaiBojin/worktrees branch:v0.16.0 path:zsh/plugins/worktrees
 ```
 
 Completion needs `compinit`. If your shell configuration does not run it,
@@ -72,8 +72,8 @@ Run `gw --help`. With matching command and shell releases, its output
 includes:
 
 ```console
-worktrees 0.15.0: git worktree commands that refuse to lose work
-The shell plugin here is 0.15.0, the same release as these commands.
+worktrees 0.16.0: git worktree commands that refuse to lose work
+The shell plugin here is 0.16.0, the same release as these commands.
 ```
 
 Upgrade the commands and the shell plugin together. For development from a
@@ -230,6 +230,11 @@ Both refuse when a required fetch or request query fails.
 `gw push --tag release/v1.2.3` reads the exact tag at the push destination
 and publishes the local tag when absent. It refuses a different remote object.
 Tag publication reads remote refs without fetching them.
+
+`git config --local worktrees.pushHead true` permits `gw push` on the head
+branch for a repository that publishes directly. Head pushes require a
+fast-forward and refuse `--replace`. The setting defaults to false and is
+shared by the repository's linked worktrees.
 
 Set `WORKTREES_OFFLINE=1` to prevent network access. Local assessment and
 navigation still work; commands that require the network refuse. See

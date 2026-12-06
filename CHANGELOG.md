@@ -5,8 +5,9 @@ commands, and the choices behind it. Dates are ISO 8601, released versions
 follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and the
 shape follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-Every version below was tagged and published. The snapshots `main` sends to
-TestPyPI are neither, and they are numbered `<version>.post<epoch>`, which
+Release tags identify published versions. Entries for upcoming versions
+precede publication. Snapshots from `main` on TestPyPI have no release tag
+and are numbered `<version>.post<epoch>`, which
 PEP 440 orders after the release it follows and SemVer does not describe at
 all. `docs/DEVELOPMENT.md` says how and why.
 
@@ -16,6 +17,14 @@ not in here, whatever it cost to build.
 
 A release closes with a `### Choices` section when a decision in it is worth
 the reader's time: what was chosen, and what the alternative failed to do.
+
+## 0.16.0 - 2026-12-06
+
+### Added
+
+`gw push` supports fast-forward publication of the head branch when `git config --local worktrees.pushHead true` is set. The setting defaults to false and head pushes reject `--replace`.
+
+Claude Code and Codex permission bundles allow ordinary `git push` for authorized publication. Codex preflight migrates the obsolete bundled push denials and preserves custom restrictions.
 
 ## 0.15.0 - 2026-11-30
 

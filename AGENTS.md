@@ -174,7 +174,9 @@ merge it started so `--continue` can finish it after a conflict. The head branch
 uses `gw fast-forward`. [Update](docs/commands/update.md) describes the refusals.
 
 `gw push --ff-only` fetches and requires the remote tip to be an ancestor
-of the branch, then makes a normal push. The default `gw push` fetches the
+of the branch, then makes a normal push. `worktrees.pushHead=true` in Git
+config permits this fast-forward behavior on the head branch, with no
+`--replace`; the setting defaults to false. The default `gw push` fetches the
 default remote on every run and pushes the branch checked out: `--set-upstream` when the remote lacks it, otherwise
 `--force-with-lease=refs/heads/BRANCH:SHA` on the sha the fetch read.
 Two checks come first. `push.only_there` lists the remote copy's commits
@@ -296,9 +298,11 @@ over the settings file reaches the client's own prompt. Its allow patterns match
 skill's commands to never writing `--force`, `--admin`, `--auto`,
 `--delete-branch` or `--replace`. Both clients deny direct `git rebase`,
 `gh pr merge` and `gh stack merge` commands. Claude Code denies the forced
-push forms in `preflight/rules.json` and `gh api` calls that name a merge;
-Codex denies every direct `git push` and `gh api` command, regardless of
-trailing arguments.
+push forms in `preflight/rules.json` and `gh api` calls that name a merge.
+Both clients allow ordinary `git push` for authorized publication under
+repository policy. Codex denies leading `git push --force` and `git push -f`
+and every `gh api` command. Its merger retires only the bundled push denials
+marked `Use gw push.`; custom restrictions stay in place.
 The release plugin's explicit preflight supplies its own installed-path publisher
 permission. Worktrees grants no general Node permission. `--hold-merge` holds
 publication, and a tag failure preserves the review number and merge SHA for retry.

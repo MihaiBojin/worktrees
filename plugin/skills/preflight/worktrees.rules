@@ -60,8 +60,13 @@ prefix_rule(
 )
 prefix_rule(
     pattern=["git", "push"],
+    decision="allow",
+    justification="Publish the refs authorized by the user and repository policy.",
+)
+prefix_rule(
+    pattern=["git", "push", ["--force", "-f"]],
     decision="forbidden",
-    justification="Use gw push.",
+    justification="Use a normal push or an explicitly authorized lease.",
 )
 prefix_rule(
     pattern=["git", "rebase"],

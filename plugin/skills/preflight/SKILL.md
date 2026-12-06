@@ -145,6 +145,7 @@ Prepare a candidate without changing `TARGET`:
 mktemp
 python3 MERGER TARGET > TEMP
 codex execpolicy check --rules TEMP -- gw push --json
+codex execpolicy check --rules TEMP -- git push origin main
 diff -u TARGET TEMP
 ```
 
@@ -155,18 +156,19 @@ or Codex validation fails; show the error and leave `TARGET` unchanged.
 If `codex` is unavailable, report that validation needs the Codex CLI and
 leave the candidate for the user to validate and install.
 
-The merger reads the bundled rules and appends missing literal patterns
-and decisions. It preserves existing text, including comments and other
-rules, and ignores formatting and justification differences when matching.
-It never executes the target as Python. Codex validates the candidate's
-rule syntax. An existing `prompt` or `forbidden` rule remains in effect:
-the strictest matching decision wins. Do not remove such a rule to make an
-allow rule effective.
+The merger appends missing literal patterns and decisions. It retires the
+bundled `git push` prohibition and the older combined `--force` and
+`--force-with-lease` prohibition only when their justification is exactly
+`Use gw push.`. The candidate allows direct pushes and denies leading
+`--force` or `-f`. It preserves other rules and comments, including custom
+push restrictions. It never executes the target as Python. Codex validates
+the candidate's syntax; the strictest matching decision wins. A remaining
+custom `prompt` or `forbidden` rule still applies and must be reported.
 
 If the diff is empty, report that the file already carries the rules and
 continue with step 8. Otherwise show the target's absolute path and every
-added rule, with `allow` and `forbidden` apart, then ask to install or skip
-this candidate. Explain that allow rules permit matching commands outside
+added and retired rule, with `allow` and `forbidden` apart, then ask to
+install or skip this candidate. Explain that allow rules permit matching commands outside
 the sandbox without a prompt, subject to other policy restrictions. They
 cover commits, pushes, pull request creation and merging, and CI reruns
 for every session within the selected scope.
@@ -185,7 +187,7 @@ copy as installed.
 
 After a successful copy, run the merger and comparison again: the diff
 must be empty. Validate `TARGET` with the same `codex execpolicy check`
-command and report its decision. Tell the user to restart Codex to load
+commands and report their decisions. Tell the user to restart Codex to load
 the rules. Rules in a project apply only after the user trusts it.
 
 ## 8. The project's plugin setup

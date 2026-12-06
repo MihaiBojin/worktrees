@@ -13,7 +13,7 @@ gw push --tag release/v1.2.3 --json
 
 A branch push fetches the default remote first, whatever `WORKTREES_SYNC_TTL` says,
 since both checks below judge the remote copy as it is now. A failed fetch
-is a refusal. A branch the remote lacks is pushed with
+is a refusal. A feature branch the remote lacks is pushed with
 `git push --no-follow-tags --set-upstream REMOTE BRANCH`. One the remote has is pushed with
 `--force-with-lease=refs/heads/BRANCH:SHA`, where `SHA` is the commit the
 fetch read, so a push that lands after the remote moved again is refused by
@@ -23,6 +23,23 @@ git. A branch the remote already holds at the same commit pushes nothing.
 the local branch. It applies both checks below and sends an ordinary push.
 Git rejects an incompatible remote change that arrives after the fetch.
 The parser permits only one of `--ff-only`, `--replace` and `--tag NAME`.
+
+## Publish the head branch
+
+`worktrees.pushHead` defaults to false. Enable it in repositories whose
+publication policy permits direct pushes to the default branch:
+
+```sh
+git config --local worktrees.pushHead true
+```
+
+Git stores this setting in the repository's shared config, so it reaches
+its linked worktrees. `gw push` then publishes the head branch, including
+`main` or a custom default branch, with a normal fast-forward push.
+It fetches first and refuses rewritten history, even with `--replace`.
+Concurrent remote updates remain subject to Git's fast-forward check.
+Set the value to false to restore the refusal. Feature branches keep the
+checks below and their leased pushes.
 
 ## Two checks
 
@@ -93,8 +110,9 @@ of them is merged.
 
 ## Refusals
 
-A branch push refuses the head branch, a detached HEAD, a repository with no
-default remote and a head ref that does not resolve before the fetch.
+A branch push refuses the head branch unless `worktrees.pushHead` is true.
+It also refuses a detached HEAD, a repository with no default remote and a
+head ref that does not resolve after the fetch.
 `WORKTREES_OFFLINE` refuses it too, as it does `gw sync`.
 
 ## JSON
@@ -107,11 +125,11 @@ A branch push with `--json` prints an object with `head`, `lastSync` and these f
 | `remote` | the default remote |
 | `pushed` | the commit the remote copy is at now; empty when nothing was pushed |
 | `previous` | the commit the remote copy was at before; empty when the remote lacked the branch |
-| `refused` | `remote-only` or `merged` for the two checks, git's reason for a push it rejected, empty otherwise |
+| `refused` | `remote-only`, `merged` or `non-fast-forward` for a failed check, git's reason for a push it rejected, empty otherwise |
 
 Exit 0 means the remote holds the branch's tip. Exit 3 is a refusal: one of
-the two checks, with the JSON above and the commits on stderr, or one made
-before the fetch, with nothing on stdout. Exit 1 is a push git rejected,
+the checks, with the JSON above and the reason on stderr, or a setup or
+configuration refusal with nothing on stdout. Exit 1 is a push git rejected,
 with the JSON above. `-q` keeps the JSON and every failure and drops the
 summary line and the progress.
 

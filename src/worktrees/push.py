@@ -1,6 +1,7 @@
 """Push the current branch or one explicit tag to the default remote.
 
-A branch the remote lacks is pushed with `--set-upstream`. One it has is
+Head pushes require `worktrees.pushHead` and a fast-forward. A feature
+branch the remote lacks is pushed with `--set-upstream`. One it has is
 pushed over its remote copy under a lease that names the commit the fetch
 just read, and only when two checks pass. The copy may hold commits the
 branch lacks by patch-id that this clone never made: another clone's work,
@@ -132,18 +133,21 @@ def push(
     remote = R.remote(repo=repo)
     if not remote:
         raise Refused("there is no default remote to push to")
-    base = _head_ref(remote, repo)
-    if R.ref_name(base).removeprefix(remote + "/") == branch:
-        raise Refused(
-            f"{render.branch(branch)} is the head branch; gw push sends only a "
-            "branch of its own"
-        )
-
     failures, _ = sync.fetch(repo)
     if failures:
         raise Refused("\n".join(failures))
     # The fetch can set the remote's HEAD where the clone had none.
     base = _head_ref(remote, repo)
+    is_head = R.ref_name(base).removeprefix(remote + "/") == branch
+    if is_head:
+        if R.config_bool("worktrees.pushHead", repo=repo).value != "true":
+            raise Refused(
+                f"{render.branch(branch)} is the head branch; enable its "
+                "fast-forward pushes with git config --local worktrees.pushHead true"
+            )
+        if replace:
+            raise Refused("--replace is not allowed when pushing the head branch")
+        ff_only = True
 
     local = f"refs/heads/{branch}"
     tip = R.local_sha(local, repo=repo).value
@@ -157,7 +161,7 @@ def push(
     if copy == tip:
         return result
 
-    carried = merged.merged_part(tip, head, repo) if head else []
+    carried = merged.merged_part(tip, head, repo) if head and not is_head else []
     if carried:
         result.refused = "merged"
         raise Withheld(

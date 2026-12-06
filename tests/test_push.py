@@ -454,6 +454,56 @@ def test_the_head_branch_and_a_detached_head_are_refused(world) -> None:
     assert on_remote(bare, "main") != world.git("rev-parse", "HEAD")
 
 
+@pytest.mark.parametrize("branch", ["main", "trunk"])
+def test_push_head_opt_in_sends_an_unforced_push(world, branch) -> None:
+    bare = upstream(world)
+    if branch != "main":
+        world.git("branch", "-m", branch)
+        world.git("push", "origin", branch)
+        world.git(
+            "--git-dir", str(bare), "symbolic-ref", "HEAD", f"refs/heads/{branch}"
+        )
+        world.git("remote", "set-head", "origin", "--auto")
+    world.git("config", "worktrees.pushHead", "true")
+    tip = world.commit("main.txt", "published\n")
+
+    refused = gw_push(world, "--replace")
+    assert refused.returncode == 3, refused.stderr
+    assert "--replace" in refused.stderr
+    assert on_remote(bare, branch) != tip
+
+    p = gw_push(world, "--verbose", "--json")
+    assert p.returncode == 0, p.stderr
+    assert "--force" not in p.stderr
+    assert json.loads(p.stdout)["pushed"] == tip
+    assert on_remote(bare, branch) == tip
+
+
+@pytest.mark.parametrize("setting", ["false", "invalid"])
+def test_push_head_requires_a_true_boolean(world, setting) -> None:
+    bare = upstream(world)
+    old = on_remote(bare, "main")
+    world.git("config", "worktrees.pushHead", setting)
+    world.commit("main.txt", "unpublished\n")
+
+    p = gw_push(world)
+    assert p.returncode != 0
+    assert on_remote(bare, "main") == old
+
+
+@pytest.mark.parametrize("args", [(), ("--replace",)])
+def test_push_head_never_rewrites_the_remote(world, args) -> None:
+    bare = upstream(world)
+    world.git("config", "worktrees.pushHead", "true")
+    old = world.commit("main.txt", "published\n")
+    world.git("push", "origin", "main")
+    world.git("commit", "--amend", "-m", "rewritten")
+
+    p = gw_push(world, *args, "--json")
+    assert p.returncode == 3, p.stderr
+    assert on_remote(bare, "main") == old
+
+
 def test_without_a_remote_it_refuses(world) -> None:
     world.git("switch", "--quiet", "--create", "fix-parser")
     world.commit("fix.txt", "w\n")
@@ -492,15 +542,19 @@ def test_ff_only_refuses_a_locally_rewritten_tip(world):
     assert on_remote(bare, "fix-parser") == old
 
 
-def test_ff_only_race_keeps_the_concurrent_commit(world):
+@pytest.mark.parametrize("branch", ["fix-parser", "main"])
+def test_ff_only_race_keeps_the_concurrent_commit(world, branch):
     import shlex
 
     bare = upstream(world)
-    world.git("switch", "-qc", "fix-parser")
-    pushed(world)
+    if branch != "main":
+        world.git("switch", "-qc", branch)
+    else:
+        world.git("config", "worktrees.pushHead", "true")
+    pushed(world, branch)
     world.commit("mine", "local\n")
     other = other_clone(world, bare)
-    world.git("switch", "fix-parser", at=other)
+    world.git("switch", branch, at=other)
     theirs = world.commit("theirs", "remote\n", at=other)
     hooks = world.root / "race-hooks"
     hooks.mkdir()
@@ -509,9 +563,10 @@ def test_ff_only_race_keeps_the_concurrent_commit(world):
     hook.write_text(
         "#!/bin/sh\nunset GIT_DIR GIT_WORK_TREE\nexec git -C "
         + shlex.quote(str(other))
-        + " push origin fix-parser\n"
+        + f" push origin {branch}\n"
     )
     hook.chmod(0o755)
-    p = gw_push(world, "--ff-only", "--json")
+    args = ("--ff-only",) if branch != "main" else ()
+    p = gw_push(world, *args, "--json")
     assert p.returncode == 1, p.stderr
-    assert on_remote(bare, "fix-parser") == theirs
+    assert on_remote(bare, branch) == theirs
