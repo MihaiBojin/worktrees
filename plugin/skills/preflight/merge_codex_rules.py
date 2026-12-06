@@ -1,4 +1,4 @@
-"""Print the target's rules with missing Worktrees rules appended."""
+"""Prepare current Worktrees rules while preserving unrelated policy."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 
-def literal_rules(text: str) -> list[tuple[object, object, str]]:
+def literal_rules(text: str) -> list[tuple[object, object, str, ast.Expr]]:
     rules = []
     for node in ast.parse(text).body:
         if not (
@@ -28,7 +28,9 @@ def literal_rules(text: str) -> list[tuple[object, object, str]]:
             )
         except (KeyError, ValueError, TypeError):
             continue
-        rules.append((pattern, decision, ast.get_source_segment(text, node) or ""))
+        rules.append(
+            (pattern, decision, ast.get_source_segment(text, node) or "", node)
+        )
     return rules
 
 
@@ -42,11 +44,33 @@ def main() -> int:
             held = target.read_bytes().decode("utf-8")
         except FileNotFoundError:
             held = ""
-        existing = [(pattern, decision) for pattern, decision, _ in literal_rules(held)]
+        for pattern, decision, _, node in reversed(literal_rules(held)):
+            if decision != "forbidden" or pattern not in (
+                ["git", "push"],
+                ["git", "push", ["--force", "--force-with-lease"]],
+            ):
+                continue
+            call = node.value
+            assert isinstance(call, ast.Call)
+            if any(
+                field.arg == "justification"
+                and isinstance(field.value, ast.Constant)
+                and field.value.value == "Use gw push."
+                for field in call.keywords
+            ):
+                data = held.encode("utf-8")
+                lines = data.splitlines(keepends=True)
+                start = sum(map(len, lines[: node.lineno - 1])) + node.col_offset
+                assert node.end_lineno is not None and node.end_col_offset is not None
+                end = sum(map(len, lines[: node.end_lineno - 1])) + node.end_col_offset
+                held = (data[:start] + data[end:]).decode("utf-8")
+        existing = [
+            (pattern, decision) for pattern, decision, _, _ in literal_rules(held)
+        ]
         wanted = source.read_text(encoding="utf-8")
         missing = [
             code
-            for pattern, decision, code in literal_rules(wanted)
+            for pattern, decision, code, _ in literal_rules(wanted)
             if (pattern, decision) not in existing
         ]
     except (OSError, UnicodeError, SyntaxError) as exc:

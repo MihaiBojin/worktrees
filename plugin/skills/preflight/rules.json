@@ -10,6 +10,8 @@
       "Bash(gw ci-checks *)",
       "Bash(git add -- *)",
       "Bash(git commit *)",
+      "Bash(git push)",
+      "Bash(git push *)",
       "Bash(gh pr create *)",
       "Bash(gh pr edit *)",
       "Bash(gw stack-link *)",

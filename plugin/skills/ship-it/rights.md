@@ -7,14 +7,16 @@ writes them.
 
 Each rule matches a command's prefix, so a rule for `gw push` also admits a
 trailing `--replace`. The skill never writes that flag, or `--force`, and
-`tests/test_plugin.py` checks its commands. Every branch push goes through
+`tests/test_plugin.py` checks its commands. Every branch push in ship-it goes through
 `gw push`, which refuses one that would delete a commit only the remote
 holds or bring back commits the head branch merged, and every rebase
 through `gw fast-forward`. Both clients deny direct `git rebase`,
 `gh pr merge` and `gh stack merge` commands. Claude Code also denies the
 forced push forms listed in [rules.json](../preflight/rules.json) and
-`gh api` calls whose command text names a merge. Codex denies every direct
-`git push` and `gh api` command.
+`gh api` calls whose command text names a merge. Both clients allow ordinary
+`git push` commands for publication authorized by the user and repository
+policy. Codex denies leading `git push --force` and `git push -f`, and every
+`gh api` command. Raw pushes do not run the checks in `gw push`.
 
 `gw merge` is the GitHub merge command in both clients. It merges the pull
 requests it names, a stack bottom first, each only once its head and CI are
@@ -47,7 +49,8 @@ tags. An allowed wrapper cannot override a prohibition on tag publication.
 A missing permission blocks an opted-in release merge. The user can invoke
 `release:preflight` explicitly to review the installed helper's scoped rule
 and approve installation. Ship-it never edits permissions or adds a general
-Node or Git push allowance. Keep the client's raw push denials in effect.
+Node or Git push allowance itself. Its release flow uses the checked publisher
+even when the user has permission to push directly.
 Recheck the literal path after a release plugin update.
 
 ## Claude Code
@@ -79,14 +82,15 @@ rules. In Codex, `/worktrees:preflight user` adds them under
 `${CODEX_HOME:-$HOME/.codex}/rules/worktrees.rules`;
 `/worktrees:preflight project` adds them to `.codex/rules/worktrees.rules`.
 The skill prepares a merged file, validates it with `codex execpolicy check`,
-and shows the additions before asking to copy it. Existing rules stay in
-place, and the strictest matching decision wins. Restart Codex after
+and shows additions and retired bundled push denials before asking to copy it.
+Custom rules stay in place, and the strictest matching decision wins. Restart Codex after
 installation. Project rules load only in trusted projects.
 
-A Codex rule matches whole words from the start of the command. Denying
-`git push` covers every trailing argument, including
-`--force-with-lease=REF:SHA`, flags after the remote and `+` refspecs. This
-also denies ordinary pushes and tag pushes. Denying `gh api` covers every
+A Codex rule matches whole words from the start of the command. Allowing
+`git push` covers every trailing argument, including tag refs and leased
+pushes. The force denials match only a third word of `--force` or `-f`;
+they do not match flags after the remote or `+` refspecs. Rewriting remote
+history still needs user authorization. Denying `gh api` covers every
 endpoint and GraphQL payload, including reads. The checked `gw` commands
 remain allowed; their child processes are not separate tool requests.
 
@@ -95,11 +99,12 @@ over a broader allow rule. Verify the installed rules without running a
 push or merge:
 
 ```sh
-codex execpolicy check --rules ~/.codex/rules/worktrees.rules -- git push origin branch --force-with-lease=refs/heads/branch:SHA
+codex execpolicy check --rules ~/.codex/rules/worktrees.rules -- git push origin main
 codex execpolicy check --rules ~/.codex/rules/worktrees.rules -- gh api repos/OWNER/REPO/pulls/NUMBER/merge -X PUT
 ```
 
-Both results must report `"decision":"forbidden"`. Include every active
+The first result must report `"decision":"allow"` and the second
+`"decision":"forbidden"`. Include every active
 rule file with another `--rules` argument when testing combined policy.
 
 [Codex rules](https://developers.openai.com/codex/rules) control command

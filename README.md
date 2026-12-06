@@ -231,6 +231,11 @@ Both refuse when a required fetch or request query fails.
 and publishes the local tag when absent. It refuses a different remote object.
 Tag publication reads remote refs without fetching them.
 
+`git config --local worktrees.pushHead true` permits `gw push` on the head
+branch for a repository that publishes directly. Head pushes require a
+fast-forward and refuse `--replace`. The setting defaults to false and is
+shared by the repository's linked worktrees.
+
 Set `WORKTREES_OFFLINE=1` to prevent network access. Local assessment and
 navigation still work; commands that require the network refuse. See
 [head and evidence](docs/REFERENCE.md#head-and-evidence) and
