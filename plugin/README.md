@@ -84,7 +84,7 @@ Every skill runs without these plugins. Each adds a step when it is installed.
 
 | Plugin | What it adds | Checked against |
 | --- | --- | --- |
-| [release](https://github.com/releasetools/agent-plugins/tree/main/plugins/release#readme) | `ship-it` writes the change's release note with `release:write`. Under `release_tag_by = "user"` it publishes tags with `release:tag`, which needs 0.13.0 or newer | 0.13.1 |
+| [release](https://github.com/releasetools/agent-plugins/tree/main/plugins/release#readme) | `ship-it` writes the change's release note with `release:write`. Under `release_tag_by = "user"` it publishes tags with `release:tag`, which needs 0.13.0 or newer | 0.14.0 |
 | [technical-writer](https://github.com/MihaiBojin/agent-plugins/tree/main/plugins/technical-writer#readme) | `describe-pr` and `ship-it` write the title and the body with `write-pr-description` | 0.7.2 |
 
 ## What runs without asking
