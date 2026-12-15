@@ -264,7 +264,7 @@ assumes a plugin root or a checkout at a known path.
 | `ci-checks` | `gw ci-checks --json`, `--wait` to wait without polling |
 | `describe-pr` | checks a review's title and body against its diff, and edits them |
 | `prune` | `gw prune --json` and `gw branch status --json`, then the removals approved |
-| `ship-it` | ships branches or numbered reviews through CI and merge, then syncs the head checkout. `--update=merge` selects `gw update` and `gw push --ff-only`. Repositories with `release.tagging: after-merge` use the installed `release:tag` for exact version tags on confirmed merge SHAs. |
+| `ship-it` | ships branches or numbered reviews through CI and merge, then syncs the head checkout. `--update=merge` selects `gw update` and `gw push --ff-only`. Repositories whose `.toolfile` sets `[releasetools] release_tag_by = "user"` use the installed `release:tag` for exact version tags on confirmed merge SHAs. |
 | `preflight` | `gw preflight --json`, then, after asking, installs the current client's permission rules at user or project scope; project scope also writes the plugin setup in `.claude/settings.json` and `.codex/config.toml` |
 
 `describe-pr` and `ship-it` share `describe-pr/format.md`: the

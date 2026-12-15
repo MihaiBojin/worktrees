@@ -22,9 +22,9 @@ release:
   merge: squash
   checks: tests.yml
   publish: publish.yml
-  # The dispatch names the release commit. publish.yml creates its tag.
+  # The dispatch names the release commit. publish.yml creates its tag,
+  # which .toolfile declares with release_tag_by.
   trigger: dispatch
-  tagging: workflow
   registry: https://pypi.org/pypi/git-worktrees/{version}/json
 
 conventions:

@@ -1,0 +1,5 @@
+# Settings for developer tools: https://github.com/toolfile/toolfile
+
+[releasetools]
+# publish.yml creates the version tag with the workflow's own GITHUB_TOKEN.
+release_tag_by = "github"

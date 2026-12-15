@@ -519,12 +519,12 @@ def test_ship_it_does_not_preapprove_fetch_or_merge_base(command: str) -> None:
 @pytest.mark.parametrize(
     "ref", ["refs/pull/NUMBER/head", "refs/merge-requests/NUMBER/head"]
 )
-def test_ship_it_fetches_a_manual_fork_review_at_its_checked_head(world, ref) -> None:
+def test_ship_it_fetches_a_fork_review_at_its_checked_head(world, ref) -> None:
     clone = world.root / "shipping"
     world.git("clone", "--no-local", "--quiet", str(world.repo), str(clone))
     original = world.git("rev-parse", "HEAD", at=clone)
     world.git("switch", "--detach", original)
-    reviewed = world.commit(".releasetools.yaml", "release:\n  tagging: manual\n")
+    reviewed = world.commit(".toolfile", '[releasetools]\nrelease_tag_by = "user"\n')
     world.git("update-ref", ref.replace("NUMBER", "41"), reviewed)
     world.git("switch", "main")
     with pytest.raises(subprocess.CalledProcessError):
@@ -546,8 +546,8 @@ def test_ship_it_fetches_a_manual_fork_review_at_its_checked_head(world, ref) ->
             text=True,
         )
         assert proc.returncode == status, proc.stderr
-    config = world.git("show", reviewed + ":.releasetools.yaml", at=clone)
-    assert config.endswith("tagging: manual")
+    config = world.git("show", reviewed + ":.toolfile", at=clone)
+    assert config.endswith('release_tag_by = "user"')
     assert world.git("rev-parse", "HEAD", at=clone) == original
     assert world.git("rev-parse", "origin/main", at=clone) == original
 

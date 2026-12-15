@@ -18,6 +18,12 @@ not in here, whatever it cost to build.
 A release closes with a `### Choices` section when a decision in it is worth
 the reader's time: what was chosen, and what the alternative failed to do.
 
+## 0.17.0 - 2026-12-15
+
+### Changed
+
+`ship-it` reads who creates a release tag from `release_tag_by` in the `[releasetools]` table of the repository's root `.toolfile`, and needs release plugin 0.13.0 to publish. Under `user`, shipping includes the exact signed tags for version changes in confirmed merges, as `after-merge` did. An unset key, `github` and `ci` end at merge without a tag or a dispatch. A declaration that still sets `release.tagging` blocks the merge.
+
 ## 0.16.0 - 2026-12-06
 
 ### Added
