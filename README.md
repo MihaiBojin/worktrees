@@ -35,7 +35,7 @@ can contain unreleased changes.
 With [Fisher](https://github.com/jorgebucaran/fisher) installed, run:
 
 ```fish
-fisher install MihaiBojin/worktrees@v0.16.0
+fisher install MihaiBojin/worktrees@v0.17.0
 ```
 
 To change release, edit the tag in `$__fish_config_dir/fish_plugins`, then
@@ -47,7 +47,7 @@ With [Antidote](https://antidote.sh/) installed, add this line to its plugin
 list, normally `~/.zsh_plugins.txt`, and open a new shell:
 
 ```text
-MihaiBojin/worktrees branch:v0.16.0 path:zsh/plugins/worktrees
+MihaiBojin/worktrees branch:v0.17.0 path:zsh/plugins/worktrees
 ```
 
 Completion needs `compinit`. If your shell configuration does not run it,
@@ -72,8 +72,8 @@ Run `gw --help`. With matching command and shell releases, its output
 includes:
 
 ```console
-worktrees 0.16.0: git worktree commands that refuse to lose work
-The shell plugin here is 0.16.0, the same release as these commands.
+worktrees 0.17.0: git worktree commands that refuse to lose work
+The shell plugin here is 0.17.0, the same release as these commands.
 ```
 
 Upgrade the commands and the shell plugin together. For development from a
@@ -291,8 +291,8 @@ rules that apply to them.
 The [agent plugin](plugin/README.md) provides six skills for Claude Code
 and Codex. They update branches through conflicts, inspect checks, maintain
 pull request descriptions, ship changes through merge, prune approved
-worktrees and configure permissions. In repositories that opt into
-`after-merge`, shipping includes the exact signed tags for version changes
+worktrees and configure permissions. In repositories that set
+`release_tag_by = "user"`, shipping includes the exact signed tags for version changes
 in confirmed merges. See the [shipping guide](plugin/README.md#ship-it).
 
 Install the plugin from the `mihaibojin` marketplace as its README

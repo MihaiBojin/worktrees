@@ -171,13 +171,14 @@ request, what was wrong, what fixed it. `--hold-merge` does everything but
 the merge, and prints the one `gw merge` or `glab` command that makes it with the
 prepared subject and body. It also holds release tags.
 
-The repository's `release.tagging` declaration sets the publication owner.
+`release_tag_by`, in the `[releasetools]` table of the repository's root
+`.toolfile`, sets the publication owner.
 
-| Policy | After a confirmed merge onto the release branch |
+| `release_tag_by` | After a confirmed merge onto the release branch |
 | --- | --- |
-| `after-merge` | `release:tag` publishes signed tags for version changes at each landed commit. Release plugin 0.10.0 checks the prospective merge. Its scoped publisher permission is needed when a version changes. |
-| `manual` or omitted | A release requires a separate request. |
-| `workflow` | CI owns the tag. Shipping neither tags nor dispatches a release. |
+| `user` | `release:tag` publishes signed tags for version changes at each landed commit. Release plugin 0.13.0 checks the prospective merge. Its scoped publisher permission is needed when a version changes. |
+| unset | A release requires a separate request. |
+| `github` or `ci` | A workflow owns the tag. Shipping neither tags nor dispatches a release. |
 
 If a batch stops, shipping passes the confirmed commits to the publisher.
 Queued reviews wait for forge confirmation. A publication retry reads the

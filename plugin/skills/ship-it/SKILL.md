@@ -70,8 +70,9 @@ The user invoking this skill approves every step below for what it ships.
 For this checkout's change, that is the branch, the commits, the pushes,
 the review and its description, the CI fixes and the merge, and the same
 for each named branch. For each named review, it is the fixes pushed to its
-branch, its description and its merge. In a repository that declares
-`release.tagging: after-merge`, shipping includes exact signed version tags
+branch, its description and its merge. In a repository whose root
+`.toolfile` sets `release_tag_by = "user"` in its `[releasetools]` table,
+shipping includes exact signed version tags
 for the confirmed release commits this run lands. Older missing releases and
 floating tags need separate authorization. The invocation approves no other branch or review, no removal, no
 admin bypass, no deleted branch, no disabled check. Do not ask for routine
@@ -423,14 +424,14 @@ the same remote with the options above and read its full SHA from FETCH_HEAD.
 
 Resolve `HELPER` at `../../bin/agent-tags.mjs` relative to the installed
 `release:tag` SKILL.md. Read the installed release manifest for its version.
-Release plugin 0.10.0 or later can check the
+Release plugin 0.13.0 or later reads `release_tag_by` and can check the
 prospective merge tree against the target without checking out the review:
 
 ```sh
 node 'HELPER' impact --base 'TARGET_SHA' --commit 'HEAD_SHA'
 ```
 
-Only `policy: after-merge` with `changesVersion: true` on the release
+Only `policy: user` with `changesVersion: true` on the release
 branch needs publication. Compare the call's landing branch with `branch`
 (the forge default when null). For downstack members use the stack's final
 landing branch. Before submitting an affected merge, verify the installed
@@ -438,16 +439,20 @@ publisher and its exact permission as [the rights guide](rights.md)
 describes. Stop on a missing capability or prohibition. Recheck changed
 heads and targets. In a batch, `gw merge` reads each head inside the call.
 
-If the helper is absent or its installed version lacks `impact` (release
-0.9.0), examine the prospective tree from
-`git merge-tree --write-tree 'TARGET_SHA' 'HEAD_SHA'`. A nonzero exit from a helper that supports
+If the helper is absent or older than release 0.13.0, examine the prospective tree from
+`git merge-tree --write-tree 'TARGET_SHA' 'HEAD_SHA'`, and read
+`release_tag_by` from the `[releasetools]` table of its root `.toolfile`. An
+older helper reads `release.tagging` instead, so its `impact` answer does not
+count. A nonzero exit from a helper that supports
 `impact` is a failed check and blocks submission. An absent
-declaration, manual or workflow ownership, or a clearly different release
-branch permits ordinary shipping. For an after-merge review onto its release
-branch, unchanged blobs for the declaration and every declared manifest
-between target and prospective tree also prove no release. Check exact
+`.releasetools.yaml`, an unset `release_tag_by`, `github` or `ci`, or a
+clearly different release branch permits ordinary shipping. A declaration
+that still sets `release.tagging`, or a `release_tag_by` other than `user`,
+`github` or `ci`, is an invalid policy. For a `user` review onto its release
+branch, unchanged blobs for the declaration, the `.toolfile` and every
+declared manifest between target and prospective tree also prove no release. Check exact
 paths in Git, including absent manifests. A changed version file or an
-ambiguous declaration needs the installed impact command. A conflict,
+ambiguous declaration needs the impact command of release 0.13.0 or later. A conflict,
 invalid policy, failed impact check or uncertain release impact blocks
 submission. A held review stops at the prepared merge command.
 
@@ -638,13 +643,13 @@ If the helper is absent or the installed version lacks the command, use step
 the receipt confirmed and publication blocked. If no checkout holds the head
 branch, run `gw sync`
 from the shipping checkout first. On a sync or evidence failure preserve the
-receipts and report the blocker. For a batch of after-merge receipts on the
+receipts and report the blocker. For a batch of `user` receipts on the
 release branch, publication needs at least one version change. Check the
 publisher permission before publishing, including on resume. Unchanged versions
 need no permission or tag write. Under `--hold-merge`, skip publication.
 
 Invoke the installed `release:tag` with `publish` and one `--commit` per
-confirmed after-merge SHA on that release branch, in merge order, including
+confirmed `user` SHA on that release branch, in merge order, including
 completed members of a partial batch. The helper drops unchanged versions. It runs the following command with those exact SHAs:
 
 ```sh
@@ -653,8 +658,8 @@ node 'HELPER' publish --commit 'MERGE_SHA_1' --commit 'MERGE_SHA_2' --repository
 
 Group receipts by target repository. Pass the recorded target URL as `--repository`. For one receipt pass one commit pair. With none, finish the review outcomes.
 The helper computes the signed tags. Never supply tag names, an audit range
-or an edited plan. Manual and workflow ownership end at merge without a
-tag write or workflow dispatch.
+or an edited plan. An unset `release_tag_by`, `github` and `ci` end at
+merge without a tag write or workflow dispatch.
 
 Report publication separately when there are tag rows or a publication
 error. Preserve each tag's remote state and workflow result. A published
