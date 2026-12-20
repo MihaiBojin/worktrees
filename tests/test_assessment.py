@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import shlex
@@ -10,6 +11,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from conftest import argv, env_for
 from test_cli import run
 
 
@@ -1388,4 +1390,86 @@ def test_a_lock_taken_after_assessment_refuses_the_removal(world, monkeypatch):
     outcome = worktree.remove(row, lambda line: None, repo=world.repo)
     assert not outcome.worktree_removed
     assert "worktree changed after assessment" in outcome.failed[0]
+    assert done.exists()
+
+
+@contextlib.contextmanager
+def a_process_in(path):
+    """A process whose working directory is `path`, as a session's is."""
+    proc = subprocess.Popen(["sleep", "60"], cwd=path)
+    try:
+        yield proc.pid
+    finally:
+        proc.kill()
+        proc.wait()
+
+
+def test_git_removes_a_worktree_a_process_stands_in(world):
+    """The raw behaviour: nothing in git says a session is working there."""
+    done = world.merged_worktree("done")
+    with a_process_in(done):
+        world.git("worktree", "remove", str(done))
+    assert not done.exists()
+
+
+@pytest.mark.parametrize("entry", ["gw prune", "gw remove"])
+def test_a_worktree_a_process_stands_in_is_kept(world, entry):
+    """Below its top level counts, and no --delete value lifts it."""
+    done = world.merged_worktree("done")
+    (done / "sub").mkdir()
+    target = (str(done),) if entry == "gw remove" else ()
+    flags = (*target, "--delete", "all")
+    with a_process_in(done / "sub") as pid:
+        row = next(r for r in rows(world, entry, *flags) if r["path"] == str(done))
+        assert (row["verdict"], row["reason"], row["eligible"]) == (
+            "keep",
+            "in-use",
+            False,
+        )
+        assert row["protections"] == [f"sleep (pid {pid}) is running in it"]
+        assert row["needs"] == []
+        result = run(world, entry, *flags, "--yes")
+        assert f"sleep (pid {pid}) is running in it" in result.stderr + result.stdout
+        assert done.exists()
+    row = next(r for r in rows(world, entry, *flags) if r["path"] == str(done))
+    assert (row["verdict"], row["reason"], row["eligible"]) == (
+        "remove",
+        "merged",
+        True,
+    )
+
+
+def test_the_shell_that_runs_gw_is_not_a_process_in_its_worktree(world):
+    """gw and the processes above it stand where the caller does, which
+    `current` already says."""
+    done = world.merged_worktree("done")
+    result = subprocess.run(
+        ["sh", "-c", shlex.join(argv("gw prune", "--json")) + "; true"],
+        cwd=done,
+        capture_output=True,
+        text=True,
+        env=env_for(world),
+    )
+    row = next(
+        r for r in json.loads(result.stdout)["verdicts"] if r["path"] == str(done)
+    )
+    assert row["protections"] == ["you are standing in it"]
+
+
+def test_a_process_that_arrives_after_assessment_refuses_the_removal(
+    world, monkeypatch
+):
+    from worktrees import repo, worktree
+
+    done = world.merged_worktree("done")
+    monkeypatch.chdir(world.repo)
+    head = repo.head(world.repo)
+    [row] = worktree.removable(
+        "done", head.ref or "", head.branch, repo=world.repo, ask_forge=False
+    )
+    assert row.eligible
+    with a_process_in(done) as pid:
+        outcome = worktree.remove(row, lambda line: None, repo=world.repo)
+    assert not outcome.worktree_removed
+    assert f"sleep (pid {pid}) is running in it" in outcome.failed[0]
     assert done.exists()

@@ -173,7 +173,9 @@ but grants no additional deletion permission. Removing the current
 worktree always needs a second terminal confirmation.
 
 The main checkout and dirty worktrees stay. Untracked files, active
-operations and submodule stores also block removal. The branches `main`,
+operations and submodule stores also block removal, and so does another
+process whose working directory is in the worktree, such as an agent
+session or a shell. The branches `main`,
 `master` and the head branch cannot be deleted. Other protections require
 explicit permission:
 

@@ -895,6 +895,18 @@ disclosure first. `--yes` grants neither. A protection a value lifts ends
 with every value its row needs, and only when those values make the row
 eligible, so one hint followed alone frees it; the prune skill's jq reads
 that wording, and `tests/test_plugin.py` runs it.
+A worktree another process has its working directory in is `in-use`, in
+`gw prune` and `gw remove` alike, since the prune skill removes through
+`gw remove`, and no `--delete` value lifts it. `occupants.standing_in` lists
+the processes once an assessment, from `/proc` where it exists and from
+`lsof -d cwd` elsewhere, and leaves out gw's own process and those above it,
+so the shell that runs `gw remove` does not hold the worktree it stands in.
+A process beside gw in a pipeline counts: leaving out gw's process group
+would hide every occupant a script or a test starts, which share it.
+The recheck is an assessment, so a process that arrives after confirmation
+refuses the removal. A session whose working directory is outside the
+worktree is not seen. `lsof` runs outside the `@git` wrapper, so `--explain`
+and the audit log do not list it.
 `gw prune` also protects the current worktree; `gw remove` needs a second terminal
 confirmation for it. `--keep-branch` retains the branch and its stashes,
 needs no completion proof for an attached checkout, and combines with no
