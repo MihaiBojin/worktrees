@@ -558,9 +558,10 @@ def details(
     the flags that would make the row eligible."""
     lines: list[str | render.Cell] = [evidence]
     for fact in facts:
-        text = fact.brief or fact.text
-        if text != evidence:
-            lines.append(text)
+        if fact.text == evidence:
+            lines[0] = fact.brief or evidence
+        else:
+            lines.append(fact.brief or fact.text)
         lines += [
             render.Cell(f"    {command}", render.BOLD) for command in fact.commands
         ]

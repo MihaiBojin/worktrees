@@ -321,6 +321,20 @@ def test_a_reflog_fact_puts_each_command_on_a_line_of_its_own() -> None:
     )
 
 
+def test_a_fact_that_decides_its_row_is_said_once_above_its_command() -> None:
+    """A row's evidence line is that fact's one-line text, which holds the
+    command the lines below it give."""
+    from worktrees import prune, verdicts
+
+    fact = verdicts.in_use_fact([(7, "fish")])
+    shown = prune.details(fact.text, [fact], ())
+    assert [line if isinstance(line, str) else line.text for line in shown] == [
+        "fish (pid 7) is running in it; once each has exited or changed "
+        "directory, retry; list them with:",
+        "    ps -o pid,tty,command -p 7",
+    ]
+
+
 @pytest.mark.parametrize(
     "text, room, kept, width",
     [

@@ -1426,7 +1426,11 @@ def test_a_worktree_a_process_stands_in_is_kept(world, entry):
             "in-use",
             False,
         )
-        assert row["protections"] == [f"sleep (pid {pid}) is running in it"]
+        assert row["protections"] == [
+            f"sleep (pid {pid}) is running in it; once each has exited or "
+            "changed directory, retry; list them with "
+            f"ps -o pid,tty,command -p {pid}"
+        ]
         assert row["needs"] == []
         result = run(world, entry, *flags, "--yes")
         assert f"sleep (pid {pid}) is running in it" in result.stderr + result.stdout
@@ -1473,3 +1477,52 @@ def test_a_process_that_arrives_after_assessment_refuses_the_removal(
     assert not outcome.worktree_removed
     assert f"sleep (pid {pid}) is running in it" in outcome.failed[0]
     assert done.exists()
+
+
+def test_an_in_use_protection_names_three_processes_and_lists_them_all():
+    from worktrees import verdicts
+
+    fact = verdicts.in_use_fact([(1, "a"), (2, "b"), (3, "c"), (4, "d"), (5, "e")])
+    assert fact.brief == (
+        "a (pid 1), b (pid 2), c (pid 3) and 2 more are running in it; once "
+        "each has exited or changed directory, retry; list them with:"
+    )
+    assert fact.commands == ("ps -o pid,tty,command -p 1,2,3,4,5",)
+    assert (fact.code, fact.value) == ("in-use", "")
+
+
+def test_a_worktree_is_kept_when_the_processes_cannot_be_listed(world, monkeypatch):
+    """Nothing says the worktree is free, so no --delete value frees it."""
+    from worktrees import occupants, repo, verdicts, worktree
+
+    def unlisted(paths):
+        raise OSError("no /proc and no libproc here")
+
+    world.merged_worktree("done")
+    monkeypatch.chdir(world.repo)
+    monkeypatch.setattr(occupants, "standing_in", unlisted)
+    head = repo.head(world.repo)
+    [row] = worktree.removable(
+        "done",
+        head.ref or "",
+        head.branch,
+        repo=world.repo,
+        ask_forge=False,
+        permissions=verdicts.PERMISSIONS,
+    )
+    assert (row.verdict, row.reason, row.eligible) == ("keep", "in-use", False)
+    assert row.protections == [
+        "it may be in use: the running processes could not be listed "
+        "(no /proc and no libproc here)"
+    ]
+
+
+def test_a_listing_that_holds_no_process_is_a_failed_one(monkeypatch):
+    """Both readers skip a process they cannot read, so one that could read
+    none, this process included, would otherwise say nobody is anywhere."""
+    from worktrees import occupants
+
+    monkeypatch.setattr(occupants, "_from_proc", lambda: iter(()))
+    monkeypatch.setattr(occupants, "_from_libproc", lambda: iter(()))
+    with pytest.raises(OSError, match="this process is not in the listing"):
+        occupants.standing_in(["/nowhere"])

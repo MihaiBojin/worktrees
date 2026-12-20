@@ -900,15 +900,20 @@ that wording, and `tests/test_plugin.py` runs it.
 A worktree another process has its working directory in is `in-use`, in
 `gw prune` and `gw remove` alike, since the prune skill removes through
 `gw remove`, and no `--delete` value lifts it. `occupants.standing_in` lists
-the processes once an assessment, from `/proc` where it exists and from
-`lsof -d cwd` elsewhere, and leaves out gw's own process and those above it,
+the processes once an assessment, from `/proc` where it exists and through
+`ctypes` from macOS's libproc, which is what `lsof -d cwd` reads, and leaves
+out gw's own process and those above it,
 so the shell that runs `gw remove` does not hold the worktree it stands in.
 A process beside gw in a pipeline counts: leaving out gw's process group
 would hide every occupant a script or a test starts, which share it.
 The recheck is an assessment, so a process that arrives after confirmation
 refuses the removal. A session whose working directory is outside the
-worktree is not seen. `lsof` runs outside the `@git` wrapper, so `--explain`
-and the audit log do not list it.
+worktree is not seen. The protection is a `Fact` with the `ps` line that
+lists every process there, so a table prints it on a line of its own. A
+listing that raises `OSError`, as on a platform with neither source or when
+it lacks gw's own process, keeps
+every linked worktree as `in-use` with the error in its text: nothing says
+the worktree is free.
 `gw prune` also protects the current worktree; `gw remove` needs a second terminal
 confirmation for it. `--keep-branch` retains the branch and its stashes,
 needs no completion proof for an attached checkout, and combines with no
