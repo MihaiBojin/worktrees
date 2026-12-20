@@ -18,7 +18,7 @@ not in here, whatever it cost to build.
 A release closes with a `### Choices` section when a decision in it is worth
 the reader's time: what was chosen, and what the alternative failed to do.
 
-## Unreleased
+## 0.19.0 - 2026-12-20
 
 ### Changed
 
