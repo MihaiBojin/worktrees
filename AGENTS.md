@@ -336,7 +336,9 @@ its worktree: one per repository, one branch at a time, another only where
 it has none or another session works in it, and the check it makes before
 editing and whenever changes appear: changes it did not make, or
 another process's lock, mean another session works there. Nothing locks a
-worktree for a session.
+worktree for a session. A session keeps its worktrees without reporting
+them or offering to remove them. It removes one only when the user asks,
+by default only one it created, through `gw remove` from the main checkout.
 
 The plugin carries the release version in three manifests, and
 `scripts/bump_version.py` stamps all three. `plugin/plugin.json` is the
