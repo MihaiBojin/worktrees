@@ -18,6 +18,12 @@ not in here, whatever it cost to build.
 A release closes with a `### Choices` section when a decision in it is worth
 the reader's time: what was chosen, and what the alternative failed to do.
 
+## Unreleased
+
+### Changed
+
+`gw prune` and `gw remove` keep a worktree while another process has its working directory inside it: an agent session, a shell, an editor's terminal. The row reads `keep` with the reason `in-use` and names the processes by command and pid, three at most. No `--delete` value lifts it; end those processes or move them out, then retry. `gw` and the processes above it do not count, so the shell that runs `gw remove` does not hold the worktree it stands in. A process beside `gw` in a pipeline does count.
+
 ## 0.18.0 - 2026-12-20
 
 ### Removed

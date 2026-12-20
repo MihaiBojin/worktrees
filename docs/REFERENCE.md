@@ -62,7 +62,8 @@ Unresolved head means the `unknown` reason and no mutation. `gw add`,
 
 A row's verdict is `remove` or `keep`, and its `reason` is the first fact
 that applies. Checkout facts come first: `main-checkout`, `current`,
-`locked`, `missing`, `submodule`, `in-progress` (a rebase, merge,
+`locked`, `missing`, `in-use` (another process has its working directory
+inside the worktree), `submodule`, `in-progress` (a rebase, merge,
 cherry-pick, revert or bisect waiting in the worktree's git directory) and
 `uncommitted`, then `protected` for `main`, `master` or the head branch.
 Each of these reads `keep` unless `--keep-branch` makes a protected branch's
@@ -127,6 +128,16 @@ worktree's git directory also blocks deletion, and the refusal names it. A
 locked worktree whose directory is missing is assessed from its record and
 kept. Detached worktrees receive the same checks.
 `gw prune` also protects the current worktree.
+
+A worktree stays while another process has its working directory in it or
+below it, whichever command asks. The protection names each process by
+command and pid, three at most, and no `--delete` value lifts it: end the
+processes or move them out, then retry. `gw` and the processes above it do
+not count; a process beside `gw` in a pipeline, standing in the same
+worktree, does. The processes come from `/proc` where it exists and from
+`lsof -d cwd` elsewhere, and only those the user running `gw` can see are
+listed. A session that works in the worktree from a working directory
+outside it is not seen.
 
 ### Locked worktrees
 

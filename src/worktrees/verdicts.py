@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from . import prune
     from .prune import HeadState, Snapshot
 
-from . import merged, progress
+from . import merged, occupants, progress
 from . import repo as R
 from .git import git
 
@@ -26,6 +26,7 @@ MAIN = "main-checkout"
 CURRENT = "current"
 LOCKED = "locked"
 MISSING = "missing"
+IN_USE = "in-use"
 SUBMODULE = "submodule"
 IN_PROGRESS = "in-progress"
 UNCOMMITTED = "uncommitted"
@@ -70,6 +71,15 @@ def dirty(status: R.Status) -> str:
     if status.untracked:
         parts.append(many(status.untracked, "untracked path"))
     return "it has " + " and ".join(parts)
+
+
+def in_use(found: list[tuple[int, str]]) -> str:
+    """The processes standing in a worktree, the first three by name."""
+    shown = [f"{name} (pid {pid})" for pid, name in found[:3]]
+    if len(found) > 3:
+        shown.append(f"{len(found) - 3} more")
+    listed = " and ".join(filter(None, (", ".join(shown[:-1]), shown[-1])))
+    return f"{listed} {'is' if len(found) == 1 else 'are'} running in it"
 
 
 def lock_gone(reason: str) -> int | None:
@@ -316,6 +326,8 @@ def assess(
     first_parents = set(state.first_parents)
     remote = R.remote(repo)
     entries = prune.stash_list(repo=repo).lines
+    linked = [w.path for w in records if w.path != main]
+    occupied = occupants.standing_in(linked) if linked else {}
 
     def judge(wt: R.Worktree) -> Verdict | None:
         if "bare" in wt.flags or "prunable" in wt.flags:
@@ -357,6 +369,8 @@ def assess(
             # unlocked, so there is nothing here to read and nothing to delete.
             hard.append(prune.Fact(MISSING, "", "its directory is missing"))
         elif wt.path != main:
+            if wt.path in occupied:
+                hard.append(prune.Fact(IN_USE, "", in_use(occupied[wt.path])))
             progress.say(f"{wt.label}: reading its status")
             status = R.status_of(wt.path)
             gitdir, store = git_dirs(wt.path)
