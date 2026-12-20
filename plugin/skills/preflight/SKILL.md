@@ -24,9 +24,9 @@ plugin's release. This skill reports what it finds and writes what a file
 can hold, after asking.
 
 [rules.json](rules.json) holds Claude Code's permission rules;
-[worktrees.rules](worktrees.rules) holds Codex's. They contain the allow
-rules [ship-it](../ship-it/rights.md) publishes with and the deny rules
-each client can match. [project.json](project.json) and
+[worktrees.rules](worktrees.rules) holds Codex's. Both hold allow rules
+only: the commands [ship-it](../ship-it/rights.md) publishes with. Any deny
+rule comes from the user's own configuration. [project.json](project.json) and
 [config.toml](config.toml) hold the project's plugin setup for Claude Code
 and Codex. A plugin can write none of them itself.
 
@@ -92,17 +92,16 @@ Any other argument: say that it takes `user` or `project`, and stop.
 Where `TARGET` does not exist, every rule is missing. Otherwise:
 
 ```sh
-jq --slurpfile want RULES '$want[0].permissions as $w | {allow: ($w.allow - (.permissions.allow // [])), deny: ($w.deny - (.permissions.deny // []))}' TARGET
+jq --slurpfile want RULES '$want[0].permissions.allow - (.permissions.allow // [])' TARGET
 ```
 
 When jq cannot read the file, stop: name the file and what jq said, and
-change nothing. When both lists are empty, say the file already carries
+change nothing. When the list is empty, say the file already carries
 every rule, and go to step 8.
 
 ## 4. Ask about the rules
 
-Write the file and every missing line in your reply, allow and deny apart,
-then ask: add them, or skip them. Say that the allow lines let any session
+Write the file and every missing line in your reply, then ask: add them, or skip them. Say that the allow lines let any session
 that file covers commit, push, open, edit and merge pull requests, and
 rerun CI, without asking.
 
@@ -112,7 +111,7 @@ Merge into a temporary file, show the change, then copy it over the target:
 
 ```sh
 mktemp
-jq --slurpfile want RULES '$want[0].permissions as $w | .permissions.allow = (.permissions.allow // []) + ($w.allow - (.permissions.allow // [])) | .permissions.deny = (.permissions.deny // []) + ($w.deny - (.permissions.deny // []))' TARGET > TEMP
+jq --slurpfile want RULES '$want[0].permissions.allow as $w | .permissions.allow = (.permissions.allow // []) + ($w - (.permissions.allow // []))' TARGET > TEMP
 diff -u TARGET TEMP
 cp TEMP TARGET
 ```
@@ -133,7 +132,7 @@ rules as uninstalled, and continue with step 8.
 
 ## 6. Check the rules
 
-Run step 3 again: both lists are empty. Continue with step 8.
+Run step 3 again: the list is empty. Continue with step 8.
 
 ## 7. Codex permission rules
 
@@ -156,18 +155,18 @@ or Codex validation fails; show the error and leave `TARGET` unchanged.
 If `codex` is unavailable, report that validation needs the Codex CLI and
 leave the candidate for the user to validate and install.
 
-The merger appends missing literal patterns and decisions. It retires the
-bundled `git push` prohibition and the older combined `--force` and
-`--force-with-lease` prohibition only when their justification is exactly
-`Use gw push.`. The candidate allows direct pushes and denies leading
-`--force` or `-f`. It preserves other rules and comments, including custom
-push restrictions. It never executes the target as Python. Codex validates
-the candidate's syntax; the strictest matching decision wins. A remaining
-custom `prompt` or `forbidden` rule still applies and must be reported.
+The merger appends missing literal patterns and decisions. It removes a
+`forbidden` rule only when its pattern and justification both match one in
+its `RETIRED` list, the denials earlier bundles shipped for `git push`,
+`git rebase`, `gh pr merge`, `gh stack merge` and `gh api`. It preserves
+other rules and comments, including custom push restrictions. It never
+executes the target as Python. Codex validates the candidate's syntax; the
+strictest matching decision wins. A remaining custom `prompt` or
+`forbidden` rule still applies and must be reported.
 
 If the diff is empty, report that the file already carries the rules and
 continue with step 8. Otherwise show the target's absolute path and every
-added and retired rule, with `allow` and `forbidden` apart, then ask to
+added and retired rule, then ask to
 install or skip this candidate. Explain that allow rules permit matching commands outside
 the sandbox without a prompt, subject to other policy restrictions. They
 cover commits, pushes, pull request creation and merging, and CI reruns

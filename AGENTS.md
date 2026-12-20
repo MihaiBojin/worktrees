@@ -296,18 +296,18 @@ rules even when that check passes. It runs only
 when called by name, in both clients, and pre-approves no write, so the copy
 over the settings file reaches the client's own prompt. Its allow patterns match prefixes, so a test holds the
 skill's commands to never writing `--force`, `--admin`, `--auto`,
-`--delete-branch` or `--replace`. Both clients deny direct `git rebase`,
-`gh pr merge` and `gh stack merge` commands. Claude Code denies the forced
-push forms in `preflight/rules.json` and `gh api` calls that name a merge.
-Both clients allow ordinary `git push` for authorized publication under
-repository policy. Codex denies leading `git push --force` and `git push -f`
-and every `gh api` command. Its merger retires only the bundled push denials
-marked `Use gw push.`; custom restrictions stay in place.
+`--delete-branch` or `--replace`. Another holds every skill to never
+running `git rebase`, `gh pr merge`, `gh stack merge`, a forced push or a
+`gh api` merge. Both bundles hold allow rules only, and both allow ordinary
+`git push` for authorized publication under repository policy. The Codex
+merger removes a `forbidden` rule only when its pattern and justification
+match one an earlier bundle shipped, listed in its `RETIRED`; custom
+restrictions stay in place.
 The release plugin's explicit preflight supplies its own installed-path publisher
 permission. Worktrees grants no general Node permission. `--hold-merge` holds
 publication, and a tag failure preserves the review number and merge SHA for retry.
-`rights.md` names the limits of prefix rules. A Claude Code deny rule
-matches past a leading assignment, so the conflict loop
+`rights.md` names the limits of prefix rules. A user's Claude Code deny
+rule matches past a leading assignment, so the conflict loop
 continues a rebase with `gw fast-forward --continue`.
 `tests/test_preflight.py` holds `project.json` and `config.toml` to the
 setup `preflight.py` checks for.
