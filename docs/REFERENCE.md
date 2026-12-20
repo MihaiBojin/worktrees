@@ -131,13 +131,16 @@ kept. Detached worktrees receive the same checks.
 
 A worktree stays while another process has its working directory in it or
 below it, whichever command asks. The protection names each process by
-command and pid, three at most, and no `--delete` value lifts it: end the
-processes or move them out, then retry. `gw` and the processes above it do
+command and pid, three at most, and gives the `ps` line that lists them
+all. No `--delete` value lifts it: retry once each has exited or changed
+directory. `gw` and the processes above it do
 not count; a process beside `gw` in a pipeline, standing in the same
 worktree, does. The processes come from `/proc` where it exists and from
-`lsof -d cwd` elsewhere, and only those the user running `gw` can see are
-listed. A session that works in the worktree from a working directory
-outside it is not seen.
+libproc on macOS, and only those the user running `gw` can see are listed.
+Where neither exists, or the listing fails, every linked worktree reads
+`in-use` and its protection says that the processes could not be listed. A session that works in the worktree from a working directory
+outside it is not seen, and neither is any process when `gw` runs inside a
+sandbox that hides the others from it.
 
 ### Locked worktrees
 

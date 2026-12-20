@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import ctypes
 import os
-import shutil
-import subprocess
+import sys
 from collections.abc import Iterator
 
 # pid, parent pid, command name, working directory.
@@ -27,41 +27,55 @@ def _from_proc() -> Iterator[Process]:
         yield int(entry.name), int(rest.split()[1]), name, cwd
 
 
-def _from_lsof() -> Iterator[Process]:
-    # shortcut: with no lsof, or one that hangs, no worktree reads as in
-    # use; warn once a platform without /proc is seen to lack it.
-    try:
-        listing = subprocess.run(
-            # macOS keeps it in /usr/sbin, which a trimmed PATH leaves out.
-            [
-                shutil.which("lsof") or "/usr/sbin/lsof",
-                "-w",
-                "-a",
-                "-d",
-                "cwd",
-                "-FpRcn",
-            ],
-            # lsof inherits this directory, and would stand where gw does.
-            cwd="/",
-            capture_output=True,
-            text=True,
-            errors="replace",
-            timeout=10,
-        ).stdout
-    except (OSError, subprocess.TimeoutExpired):
-        return
-    pid = parent = 0
-    name = ""
-    for line in listing.splitlines():
-        kind, value = line[:1], line[1:]
-        if kind == "p":
-            pid, parent, name = int(value), 0, ""
-        elif kind == "R":
-            parent = int(value)
-        elif kind == "c":
-            name = value
-        elif kind == "n":
-            yield pid, parent, name, value
+class _BSDInfo(ctypes.Structure):
+    """`struct proc_bsdinfo` of <sys/proc_info.h>, the fields read here named."""
+
+    _fields_ = (
+        ("flags_status_xstatus_pid", ctypes.c_uint32 * 4),
+        ("ppid", ctypes.c_uint32),
+        ("ids", ctypes.c_uint32 * 7),
+        ("comm", ctypes.c_char * 16),
+        ("name", ctypes.c_char * 32),
+        ("rest", ctypes.c_uint8 * 40),
+    )
+
+
+class _VnodePaths(ctypes.Structure):
+    """`struct proc_vnodepathinfo`: the working directory, then the root."""
+
+    _fields_ = (
+        ("cdir_info", ctypes.c_uint8 * 152),
+        ("cdir", ctypes.c_char * 1024),
+        ("rdir", ctypes.c_uint8 * 1176),
+    )
+
+
+# proc_pidinfo flavours.
+_PROC_PIDTBSDINFO = 3
+_PROC_PIDVNODEPATHINFO = 9
+
+
+def _from_libproc() -> Iterator[Process]:
+    """What `lsof -d cwd` reads on macOS, without starting it."""
+    lib = ctypes.CDLL("/usr/lib/libproc.dylib", use_errno=True)
+    # Room for processes started between the count and the listing.
+    pids = (ctypes.c_int * (lib.proc_listallpids(None, 0) + 64))()
+    count = lib.proc_listallpids(pids, ctypes.sizeof(pids))
+    if count <= 0:
+        raise OSError(ctypes.get_errno(), "proc_listallpids failed")
+    info, paths = _BSDInfo(), _VnodePaths()
+    for pid in pids[:count]:
+        # A short answer is another user's process, or one that has exited.
+        if all(
+            lib.proc_pidinfo(pid, flavour, 0, ctypes.byref(into), ctypes.sizeof(into))
+            == ctypes.sizeof(into)
+            for flavour, into in (
+                (_PROC_PIDTBSDINFO, info),
+                (_PROC_PIDVNODEPATHINFO, paths),
+            )
+        ):
+            name = os.fsdecode(info.name or info.comm)
+            yield pid, info.ppid, name, os.fsdecode(paths.cdir)
 
 
 def standing_in(paths: list[str]) -> dict[str, list[tuple[int, str]]]:
@@ -70,10 +84,19 @@ def standing_in(paths: list[str]) -> dict[str, list[tuple[int, str]]]:
 
     This process and those above it are left out: they stand where the
     caller does. A process belongs to the deepest path that holds it.
+    Raises OSError when the processes cannot be listed.
     """
-    listed = _from_proc() if os.path.exists("/proc/self/cwd") else _from_lsof()
-    table = list(listed)
+    if os.path.exists("/proc/self/cwd"):
+        table = list(_from_proc())
+    elif sys.platform == "darwin":
+        table = list(_from_libproc())
+    else:
+        raise OSError("no /proc and no libproc here")
     parents = {pid: parent for pid, parent, _, _ in table}
+    # Both readers skip what they cannot read, so a sandbox that hides every
+    # process would read as nobody anywhere.
+    if os.getpid() not in parents:
+        raise OSError("this process is not in the listing")
     mine: set[int] = set()
     pid = os.getpid()
     while pid and pid not in mine:

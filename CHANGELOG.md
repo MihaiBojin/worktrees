@@ -22,7 +22,9 @@ the reader's time: what was chosen, and what the alternative failed to do.
 
 ### Changed
 
-`gw prune` and `gw remove` keep a worktree while another process has its working directory inside it: an agent session, a shell, an editor's terminal. The row reads `keep` with the reason `in-use` and names the processes by command and pid, three at most. No `--delete` value lifts it; end those processes or move them out, then retry. `gw` and the processes above it do not count, so the shell that runs `gw remove` does not hold the worktree it stands in. A process beside `gw` in a pipeline does count.
+`gw prune` and `gw remove` keep a worktree while another process has its working directory inside it: an agent session, a shell, an editor's terminal. The row reads `keep` with the reason `in-use`, names the processes by command and pid, three at most, and gives the `ps` line that lists them all. No `--delete` value lifts it; retry once each has exited or changed directory. `gw` and the processes above it do not count, so the shell that runs `gw remove` does not hold the worktree it stands in. A process beside `gw` in a pipeline does count.
+
+The processes are read from `/proc` on Linux and from libproc on macOS. On a platform with neither, every linked worktree is kept and its row says that the processes could not be listed.
 
 A session says nothing of the worktrees it keeps and does not offer to remove them. It removes one only when the user asks, and by default only a worktree it created, with `gw remove PATH --yes` run from the main checkout. Another session's worktree goes only when the user names it or asks for all of them.
 

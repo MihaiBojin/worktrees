@@ -73,13 +73,21 @@ def dirty(status: R.Status) -> str:
     return "it has " + " and ".join(parts)
 
 
-def in_use(found: list[tuple[int, str]]) -> str:
-    """The processes standing in a worktree, the first three by name."""
+def in_use_fact(found: list[tuple[int, str]]) -> prune.Fact:
+    """The processes standing in a worktree, the first three by name, and
+    the command that lists them all."""
+    from . import prune
+
     shown = [f"{name} (pid {pid})" for pid, name in found[:3]]
     if len(found) > 3:
         shown.append(f"{len(found) - 3} more")
     listed = " and ".join(filter(None, (", ".join(shown[:-1]), shown[-1])))
-    return f"{listed} {'is' if len(found) == 1 else 'are'} running in it"
+    held = (
+        f"{listed} {'is' if len(found) == 1 else 'are'} running in it; once "
+        "each has exited or changed directory, retry; list them with"
+    )
+    command = "ps -o pid,tty,command -p " + ",".join(str(pid) for pid, _ in found)
+    return prune.Fact(IN_USE, "", f"{held} {command}", f"{held}:", (command,))
 
 
 def lock_gone(reason: str) -> int | None:
@@ -327,7 +335,12 @@ def assess(
     remote = R.remote(repo)
     entries = prune.stash_list(repo=repo).lines
     linked = [w.path for w in records if w.path != main]
-    occupied = occupants.standing_in(linked) if linked else {}
+    occupied: dict[str, list[tuple[int, str]]] = {}
+    unlisted = ""
+    try:
+        occupied = occupants.standing_in(linked) if linked else {}
+    except OSError as exc:
+        unlisted = f"the running processes could not be listed ({exc})"
 
     def judge(wt: R.Worktree) -> Verdict | None:
         if "bare" in wt.flags or "prunable" in wt.flags:
@@ -369,8 +382,10 @@ def assess(
             # unlocked, so there is nothing here to read and nothing to delete.
             hard.append(prune.Fact(MISSING, "", "its directory is missing"))
         elif wt.path != main:
-            if wt.path in occupied:
-                hard.append(prune.Fact(IN_USE, "", in_use(occupied[wt.path])))
+            if unlisted:
+                hard.append(prune.Fact(IN_USE, "", f"it may be in use: {unlisted}"))
+            elif wt.path in occupied:
+                hard.append(in_use_fact(occupied[wt.path]))
             progress.say(f"{wt.label}: reading its status")
             status = R.status_of(wt.path)
             gitdir, store = git_dirs(wt.path)
