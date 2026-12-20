@@ -7,6 +7,24 @@ import ast
 import sys
 from pathlib import Path
 
+# The forbidden rules earlier bundles shipped, matched by pattern and exact
+# justification so a user's own restriction on the same command stays.
+RETIRED = [
+    (["git", "push"], "Use gw push."),
+    (["git", "push", ["--force", "--force-with-lease"]], "Use gw push."),
+    (
+        ["git", "push", ["--force", "-f"]],
+        "Use a normal push or an explicitly authorized lease.",
+    ),
+    (["git", "rebase"], "Use gw fast-forward, and gw fast-forward --continue."),
+    (["gh", ["pr", "stack"], "merge"], "Use gw merge."),
+    (
+        ["gh", "api"],
+        "Use gw merge or gw stack-link for writes, "
+        "and gh pr view or gw ci-checks for reads.",
+    ),
+]
+
 
 def literal_rules(text: str) -> list[tuple[object, object, str, ast.Expr]]:
     rules = []
@@ -45,17 +63,12 @@ def main() -> int:
         except FileNotFoundError:
             held = ""
         for pattern, decision, _, node in reversed(literal_rules(held)):
-            if decision != "forbidden" or pattern not in (
-                ["git", "push"],
-                ["git", "push", ["--force", "--force-with-lease"]],
-            ):
-                continue
             call = node.value
             assert isinstance(call, ast.Call)
-            if any(
+            if decision == "forbidden" and any(
                 field.arg == "justification"
                 and isinstance(field.value, ast.Constant)
-                and field.value.value == "Use gw push."
+                and (pattern, field.value.value) in RETIRED
                 for field in call.keywords
             ):
                 data = held.encode("utf-8")

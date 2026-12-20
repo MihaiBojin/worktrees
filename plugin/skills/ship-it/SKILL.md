@@ -61,7 +61,7 @@ Parse `--update=merge` before selecting branches or starting a rebase.
 It selects `gw update --json` for every review-branch update and
 `gw push --ff-only --json` for every push, including retries after CI,
 stack linking and a finished parent. Keep this choice for the entire run.
-A client rule denying raw `git rebase` applies to that command. Check
+A user's rule denying raw `git rebase` applies to that command. Check
 authorization for `gw fast-forward` independently. Select merge mode
 when the user explicitly requires updates that preserve branch history.
 `--hold-merge` holds both the merge and release publication.
@@ -94,7 +94,7 @@ A plugin cannot grant its own skill the right to push or merge. Read
 [the rules ship-it needs](rights.md) and the client's configuration:
 
 - Claude Code: the rules in [rules.json](../preflight/rules.json), against
-  `permissions.allow` and `permissions.deny` in `~/.claude/settings.json`,
+  `permissions.allow` in `~/.claude/settings.json`,
   the project's `.claude/settings.json` and `.claude/settings.local.json`.
 - Codex: the `.rules` files in `~/.codex/rules/` and, once the project is
   trusted, its `.codex/rules/`.

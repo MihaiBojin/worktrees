@@ -99,8 +99,8 @@ a push or a CI rerun: those follow the client's permission rules. Every branch p
 goes through `gw push`, which refuses one that would delete a commit only
 the remote holds or bring back commits the head branch merged. The shared
 rules allow ordinary `git push` for authorized publication under repository
-policy. Both clients deny raw rebases and merges. Their force-push and API
-restrictions are described in [the permission rules](skills/ship-it/rights.md).
+policy. [The permission rules](skills/ship-it/rights.md) are allow rules
+only; any deny rule comes from your own configuration.
 
 A skill's own pre-approval does not reach far enough for `ship-it`. In
 Claude Code it lasts only the turn that invoked the skill, and auto mode

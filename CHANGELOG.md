@@ -18,6 +18,14 @@ not in here, whatever it cost to build.
 A release closes with a `### Choices` section when a decision in it is worth
 the reader's time: what was chosen, and what the alternative failed to do.
 
+## Unreleased
+
+### Removed
+
+The preflight permission bundles hold allow rules only. Claude Code's `rules.json` drops its `permissions.deny` list, and Codex's `worktrees.rules` drops its `forbidden` rules for forced pushes, `git rebase`, `gh pr merge`, `gh stack merge` and `gh api`. The skills still push through `gw push`, rebase through `gw fast-forward` and merge through `gw merge`.
+
+Codex preflight removes those `forbidden` rules from an installed file when the pattern and justification match what an earlier bundle shipped; custom restrictions stay. Claude Code preflight only appends allow rules, so deny entries an earlier run added to `permissions.deny` stay until you delete them.
+
 ## 0.17.0 - 2026-12-15
 
 ### Changed

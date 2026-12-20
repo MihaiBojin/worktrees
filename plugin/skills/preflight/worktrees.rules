@@ -63,23 +63,3 @@ prefix_rule(
     decision="allow",
     justification="Publish the refs authorized by the user and repository policy.",
 )
-prefix_rule(
-    pattern=["git", "push", ["--force", "-f"]],
-    decision="forbidden",
-    justification="Use a normal push or an explicitly authorized lease.",
-)
-prefix_rule(
-    pattern=["git", "rebase"],
-    decision="forbidden",
-    justification="Use gw fast-forward, and gw fast-forward --continue.",
-)
-prefix_rule(
-    pattern=["gh", ["pr", "stack"], "merge"],
-    decision="forbidden",
-    justification="Use gw merge.",
-)
-prefix_rule(
-    pattern=["gh", "api"],
-    decision="forbidden",
-    justification="Use gw merge or gw stack-link for writes, and gh pr view or gw ci-checks for reads.",
-)

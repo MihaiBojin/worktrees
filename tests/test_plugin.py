@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 from conftest import argv, env_for
@@ -588,17 +589,37 @@ def test_rules_cover_ship_it_and_authorized_direct_pushes() -> None:
         assert publishing in allow, publishing
 
 
-def _denied(command: str) -> bool:
-    """Would a deny rule refuse `command`? `*` matches any text, as Claude
-    Code's does, and a deny rule matches past a leading assignment."""
+# Commands that skip the checks in gw push, gw fast-forward and gw merge, in
+# Claude Code's pattern syntax. The bundles allow only; skills must not run
+# these.
+RAW = [
+    "git push --force *",
+    "git push * --force",
+    "git push --force-with-lease*",
+    "git push * --force-with-lease*",
+    "git rebase *",
+    "gh pr merge *",
+    "gh stack merge *",
+    "gh api *merge*",
+]
+
+
+def _raw(command: str) -> bool:
+    """Does `command` match a RAW pattern? `*` matches any text, as Claude
+    Code's does, and the match skips a leading assignment, as a deny rule's
+    does."""
     words = command.split()
     while words and re.fullmatch(r"[A-Z_]+=\S*", words[0]):
         words.pop(0)
     bare = " ".join(words)
     return any(
-        re.fullmatch(".*".join(map(re.escape, rule[5:-1].split("*"))), bare)
-        for rule in json.loads(RULES.read_text())["permissions"]["deny"]
+        re.fullmatch(".*".join(map(re.escape, rule.split("*"))), bare) for rule in RAW
     )
+
+
+def test_the_bundles_hold_allow_rules_only() -> None:
+    assert list(json.loads(RULES.read_text())["permissions"]) == ["allow"]
+    assert {rule["decision"] for rule in _codex_rules()} == {"allow"}
 
 
 @pytest.mark.parametrize(
@@ -615,9 +636,9 @@ def _denied(command: str) -> bool:
         "gh api --method PUT repos/o/r/pulls/41/merge",
     ],
 )
-def test_the_rules_deny_raw_pushes_rebases_and_merges(command: str) -> None:
+def test_raw_matches_raw_pushes_rebases_and_merges(command: str) -> None:
     """gw push, gw fast-forward and gw merge check what these skip."""
-    assert _denied(command), command
+    assert _raw(command), command
 
 
 @pytest.mark.parametrize(
@@ -629,15 +650,15 @@ def test_the_rules_deny_raw_pushes_rebases_and_merges(command: str) -> None:
         "git push origin v1.0.0",
     ],
 )
-def test_the_rules_leave_the_checked_commands_alone(command: str) -> None:
-    assert not _denied(command), command
+def test_raw_leaves_the_checked_commands_alone(command: str) -> None:
+    assert not _raw(command), command
 
 
 @pytest.mark.parametrize("path", SKILLS, ids=lambda p: p.parent.name)
-def test_no_skill_runs_a_command_the_rules_deny(path: Path) -> None:
+def test_no_skill_runs_a_raw_publishing_command(path: Path) -> None:
     lines = re.findall(r"^\S.*$", path.read_text().split("---", 2)[-1], re.M)
     for line in lines:
-        assert not _denied(line.strip()), line
+        assert not _raw(line.strip()), line
 
 
 def _codex_source() -> str:
@@ -680,31 +701,11 @@ def test_codex_rules_allow_authorized_pushes(command: str) -> None:
     assert _codex_decision(command) == "allow", command
 
 
-CODEX_FORBIDDEN = [
-    "git push --force origin x",
-    "git push -f origin x",
-    "git rebase --continue",
-    "gh pr merge 41 --squash",
-    "gh stack merge 41",
-    "gh api --method PUT repos/o/r/pulls/41/merge",
-    "gh api repos/o/r/pulls/41/merge -X PUT",
-    "gh api graphql -f "
-    "'query=mutation { mergePullRequest(input: {}) { clientMutationId } }'",
-    "gh api repos/o/r/pulls/41",
-]
-
-
-@pytest.mark.parametrize("command", CODEX_FORBIDDEN)
-def test_codex_rules_forbid_raw_publishing_commands(command: str) -> None:
-    assert _codex_decision(command) == "forbidden", command
-
-
 @pytest.mark.integration
 @pytest.mark.skipif(shutil.which("codex") is None, reason="codex is not installed")
 @pytest.mark.parametrize(
     ("command", "decision"),
     [
-        *((command, "forbidden") for command in CODEX_FORBIDDEN),
         *((command, "allow") for command in CODEX_PUSHES),
         ("gw push --json", "allow"),
         ("gw push --tag release/v1 --json", "allow"),
@@ -825,7 +826,7 @@ def _preflight(command: str) -> str:
     return found[0]
 
 
-def _preflight_jq(program: str, settings: dict | None, tmp_path: Path) -> dict:
+def _preflight_jq(program: str, settings: dict | None, tmp_path: Path) -> Any:
     if settings is None:
         flags, files = ["-n"], []
         program = "{} | " + program
@@ -854,10 +855,9 @@ def test_preflight_appends_each_missing_rule_once_and_keeps_the_rest(
     }
     missing, merge = _preflight(""), _preflight(" > TEMP")
 
-    assert _preflight_jq(missing, settings, tmp_path) == {
-        "allow": [rule for rule in wanted["allow"] if rule != held],
-        "deny": wanted["deny"],
-    }
+    assert _preflight_jq(missing, settings, tmp_path) == [
+        rule for rule in wanted["allow"] if rule != held
+    ]
     merged = _preflight_jq(merge, settings, tmp_path)
     assert list(merged) == ["env", "permissions", "autoMode"]
     assert merged["env"] == settings["env"]
@@ -869,10 +869,9 @@ def test_preflight_appends_each_missing_rule_once_and_keeps_the_rest(
             *(rule for rule in wanted["allow"] if rule != held),
         ],
         "ask": ["Bash(rm *)"],
-        "deny": wanted["deny"],
     }
     assert _preflight_jq(merge, merged, tmp_path) == merged
-    assert _preflight_jq(missing, merged, tmp_path) == {"allow": [], "deny": []}
+    assert _preflight_jq(missing, merged, tmp_path) == []
 
 
 def test_preflight_writes_every_rule_into_a_missing_file(tmp_path: Path) -> None:
@@ -921,21 +920,44 @@ def test_codex_preflight_keeps_existing_rules_and_appends_missing_ones_once(
         {"pattern": ["gw", "merge"], "decision": "allow"},
     ]
     assert sum(rule["pattern"] == ["gw", "merge"] for rule in rules) == 1
-    assert any(
-        rule["pattern"] == ["git", "rebase"] and rule["decision"] == "forbidden"
-        for rule in rules
-    )
+    assert all(rule["decision"] == "allow" for rule in rules[3:])
     target.write_text(proc.stdout)
     repeated = _merge_codex(target)
     assert repeated.returncode == 0, repeated.stderr
     assert repeated.stdout == proc.stdout
 
 
-def test_codex_preflight_retires_only_its_obsolete_push_denials(tmp_path) -> None:
+# The forbidden rules worktrees.rules shipped through 0.17.0, as written.
+SHIPPED_DENIALS = """\
+prefix_rule(
+    pattern=["git", "push", ["--force", "-f"]],
+    decision="forbidden",
+    justification="Use a normal push or an explicitly authorized lease.",
+)
+prefix_rule(
+    pattern=["git", "rebase"],
+    decision="forbidden",
+    justification="Use gw fast-forward, and gw fast-forward --continue.",
+)
+prefix_rule(
+    pattern=["gh", ["pr", "stack"], "merge"],
+    decision="forbidden",
+    justification="Use gw merge.",
+)
+prefix_rule(
+    pattern=["gh", "api"],
+    decision="forbidden",
+    justification="Use gw merge or gw stack-link for writes, and gh pr view or gw ci-checks for reads.",
+)
+"""  # noqa: E501
+
+
+def test_codex_preflight_retires_only_the_denials_it_shipped(tmp_path) -> None:
     target = tmp_path / "worktrees.rules"
     custom = (
         'prefix_rule(pattern=["git", "push"], decision="forbidden", '
         'justification="Company policy")\n'
+        'prefix_rule(pattern=["git", "rebase"], decision="forbidden")\n'
     )
     retired = (
         'prefix_rule(pattern=["git", "push"], decision="forbidden", '
@@ -949,6 +971,7 @@ def test_codex_preflight_retires_only_its_obsolete_push_denials(tmp_path) -> Non
             'prefix_rule(pattern=["git", "push", ["--force", "--force-with-lease"]], '
             'decision="forbidden", justification="Use gw push.")\n'
         )
+        + SHIPPED_DENIALS
     )
     target.write_text(held)
     result = _merge_codex(target)
@@ -957,12 +980,14 @@ def test_codex_preflight_retires_only_its_obsolete_push_denials(tmp_path) -> Non
     assert result.stdout.startswith(custom)
     rules = []
     exec(result.stdout, {"prefix_rule": lambda **rule: rules.append(rule)})
-    assert not any(rule.get("justification") == "Use gw push." for rule in rules)
-    assert {
-        "pattern": ["git", "push"],
-        "decision": "forbidden",
-        "justification": "Company policy",
-    } in rules
+    assert [rule for rule in rules if rule["decision"] == "forbidden"] == [
+        {
+            "pattern": ["git", "push"],
+            "decision": "forbidden",
+            "justification": "Company policy",
+        },
+        {"pattern": ["git", "rebase"], "decision": "forbidden"},
+    ]
     assert any(
         rule["pattern"] == ["git", "push"] and rule["decision"] == "allow"
         for rule in rules

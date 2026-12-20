@@ -10,13 +10,12 @@ trailing `--replace`. The skill never writes that flag, or `--force`, and
 `tests/test_plugin.py` checks its commands. Every branch push in ship-it goes through
 `gw push`, which refuses one that would delete a commit only the remote
 holds or bring back commits the head branch merged, and every rebase
-through `gw fast-forward`. Both clients deny direct `git rebase`,
-`gh pr merge` and `gh stack merge` commands. Claude Code also denies the
-forced push forms listed in [rules.json](../preflight/rules.json) and
-`gh api` calls whose command text names a merge. Both clients allow ordinary
-`git push` commands for publication authorized by the user and repository
-policy. Codex denies leading `git push --force` and `git push -f`, and every
-`gh api` command. Raw pushes do not run the checks in `gw push`.
+through `gw fast-forward`, and every merge through `gw merge`. The rules
+are allow rules only. Both clients allow ordinary `git push` commands for
+publication authorized by the user and repository policy. Raw pushes,
+rebases and merges do not run the checks in `gw push`, `gw fast-forward`
+and `gw merge`; any deny rule for them comes from the user's own
+configuration.
 
 `gw merge` is the GitHub merge command in both clients. It merges the pull
 requests it names, a stack bottom first, each only once its head and CI are
@@ -55,20 +54,19 @@ Recheck the literal path after a release plugin update.
 
 ## Claude Code
 
-[`preflight/rules.json`](../preflight/rules.json) holds them: the allow
-rules for `permissions.allow` and the deny rules for `permissions.deny`, in
-`~/.claude/settings.json` or the project's `.claude/settings.json`.
+[`preflight/rules.json`](../preflight/rules.json) holds them, for
+`permissions.allow` in `~/.claude/settings.json` or the project's
+`.claude/settings.json`.
 `/worktrees:preflight user` or `/worktrees:preflight project` adds the
 missing ones after showing them. The allow rules are what lets a merge
 through auto mode, whose classifier otherwise blocks merging a pull request
 no human approved; a skill's own `allowed-tools` lasts only the turn that
 invoked it.
 
-No allow rule or skill overrides a deny rule, and a deny rule matches past
-a leading assignment, so `Bash(git rebase *)` refuses
-`GIT_EDITOR=true git rebase --continue` too: `gw fast-forward --continue`
-runs it instead. A deny rule matches only the position its pattern names,
-so test one on the Claude Code version in use before relying on it.
+No allow rule or skill overrides a deny rule the user adds, and a deny
+rule matches past a leading assignment, so a user's `Bash(git rebase *)`
+refuses `GIT_EDITOR=true git rebase --continue` too:
+`gw fast-forward --continue` runs it instead.
 
 ## Codex
 
@@ -82,29 +80,27 @@ rules. In Codex, `/worktrees:preflight user` adds them under
 `${CODEX_HOME:-$HOME/.codex}/rules/worktrees.rules`;
 `/worktrees:preflight project` adds them to `.codex/rules/worktrees.rules`.
 The skill prepares a merged file, validates it with `codex execpolicy check`,
-and shows additions and retired bundled push denials before asking to copy it.
+and shows additions and the retired denials earlier bundles shipped
+before asking to copy it.
 Custom rules stay in place, and the strictest matching decision wins. Restart Codex after
 installation. Project rules load only in trusted projects.
 
 A Codex rule matches whole words from the start of the command. Allowing
 `git push` covers every trailing argument, including tag refs and leased
-pushes. The force denials match only a third word of `--force` or `-f`;
-they do not match flags after the remote or `+` refspecs. Rewriting remote
-history still needs user authorization. Denying `gh api` covers every
-endpoint and GraphQL payload, including reads. The checked `gw` commands
-remain allowed; their child processes are not separate tool requests.
+pushes. Rewriting remote history still needs user authorization. The
+checked `gw` commands are allowed; their child processes are not separate
+tool requests.
 
-Codex applies the strictest matching decision, so these denies also win
-over a broader allow rule. Verify the installed rules without running a
-push or merge:
+Codex applies the strictest matching decision, so a user's own `prompt` or
+`forbidden` rule wins over these allow rules. Verify the installed rules
+without running a push or merge:
 
 ```sh
 codex execpolicy check --rules ~/.codex/rules/worktrees.rules -- git push origin main
-codex execpolicy check --rules ~/.codex/rules/worktrees.rules -- gh api repos/OWNER/REPO/pulls/NUMBER/merge -X PUT
+codex execpolicy check --rules ~/.codex/rules/worktrees.rules -- gw merge NUMBER --json
 ```
 
-The first result must report `"decision":"allow"` and the second
-`"decision":"forbidden"`. Include every active
+Both results must report `"decision":"allow"`. Include every active
 rule file with another `--rules` argument when testing combined policy.
 
 [Codex rules](https://developers.openai.com/codex/rules) control command
