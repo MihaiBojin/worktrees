@@ -40,6 +40,14 @@ The worktrees plugin hands every session these rules when it starts.
   Commit before starting it, and have it start its branch with
   `git switch --create NAME PARENT_BRANCH`, since its worktree starts from
   the default branch.
-- Leave a worktree with `keep`. `gw prune` removes finished ones and lists
-  what it deletes first; `ExitWorktree` removal deletes ignored files without
-  asking. Never remove or switch another session's worktree.
+- Leave a worktree with `keep`. A kept worktree needs no mention: do not
+  report it as work left over or offer to remove it. Remove one only when
+  the user asks, and by default only those this session created. A worktree
+  this session cannot trace to its own `EnterWorktree` or `gw add` is
+  another session's, and goes only when the user names it or asks for all of
+  them, which is the prune skill's job. Remove each with
+  `command gw remove PATH --yes`, run from the main checkout and never on
+  the worktree this session works in: it checks that one worktree as
+  `gw prune` checks every worktree in the repository. Never use
+  `git worktree remove` or `ExitWorktree` removal, which delete ignored
+  files without asking, and never switch another session's worktree.
