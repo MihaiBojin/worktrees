@@ -96,3 +96,31 @@ jobs:
 
       - name: Run integration tests
         run: uv run --no-sync pytest tests -q -m integration
+
+  # `occupants.py` reads the running processes from /proc on Linux and from
+  # libproc on macOS, so the Linux jobs above never run the macOS reading.
+  # The shell tests stay with those jobs, which install fish and zsh.
+  macos:
+    name: Process listing (macos-26)
+    runs-on: macos-26
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@ae62891fec2bb8e7d6c99fc78c9fec3a63790f8d # v10.0.0
+        with:
+          python-version: "3.14"
+          enable-cache: true
+          cache-suffix: ${{ github.workflow }}-${{ github.job }}
+
+      - name: Install dependencies
+        run: uv sync --all-extras --locked
+
+      - name: Record the git version
+        run: git --version
+
+      # -rs prints each skipped test, so a run that skipped the process
+      # tests does not read as one that ran them.
+      - name: Run the assessment tests
+        run: uv run --no-sync pytest tests/test_assessment.py -q -rs
