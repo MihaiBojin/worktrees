@@ -63,7 +63,8 @@ Unresolved head means the `unknown` reason and no mutation. `gw add`,
 A row's verdict is `remove` or `keep`, and its `reason` is the first fact
 that applies. Checkout facts come first: `main-checkout`, `current`,
 `locked`, `missing`, `in-use` (another process has its working directory
-inside the worktree), `submodule`, `in-progress` (a rebase, merge,
+inside the worktree), `unreadable` (git cannot open the worktree),
+`submodule`, `in-progress` (a rebase, merge,
 cherry-pick, revert or bisect waiting in the worktree's git directory) and
 `uncommitted`, then `protected` for `main`, `master` or the head branch.
 Each of these reads `keep` unless `--keep-branch` makes a protected branch's
@@ -141,6 +142,12 @@ Where neither exists, or the listing fails, every linked worktree reads
 `in-use` and its protection says that the processes could not be listed. A session that works in the worktree from a working directory
 outside it is not seen, and neither is any process when `gw` runs inside a
 sandbox that hides the others from it.
+
+A worktree's `.git` file names its repository by absolute path. After the
+repository moves, git still lists the worktree and cannot open it, so its row
+reads `unreadable`, quotes git's error and names `git worktree repair`, which
+relinks every worktree when run from the moved repository. No `--delete` value
+lifts it, and the other rows are assessed as usual.
 
 ### Locked worktrees
 

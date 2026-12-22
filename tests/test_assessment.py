@@ -1404,6 +1404,37 @@ def a_process_in(path):
         proc.wait()
 
 
+@pytest.mark.parametrize("entry", ["gw prune", "gw remove"])
+def test_a_moved_repository_keeps_its_worktrees_until_they_are_relinked(world, entry):
+    """git lists them as if nothing were wrong, and cannot open any of them."""
+    done = world.merged_worktree("done")
+    moved = world.repo.rename(world.repo.with_name("moved"))
+    listed = world.git("worktree", "list", "--porcelain", at=moved)
+    assert str(done) in listed and "prunable" not in listed
+    raw = subprocess.run(
+        ["git", "status"], cwd=done, capture_output=True, text=True, env=env_for(world)
+    )
+    assert raw.returncode == 128
+
+    flags = (*((str(done),) if entry == "gw remove" else ()), "--delete", "all")
+    [row] = [r for r in rows(world, entry, *flags, at=moved) if r["path"] == str(done)]
+    assert (row["verdict"], row["reason"], row["eligible"], row["needs"]) == (
+        "keep",
+        "unreadable",
+        False,
+        [],
+    )
+    [protection] = row["protections"]
+    assert raw.stderr.strip() in protection
+    assert protection.endswith("run git worktree repair")
+    run(world, entry, *flags, "--yes", at=moved)
+    assert done.exists()
+
+    world.git("worktree", "repair", at=moved)
+    [row] = [r for r in rows(world, entry, *flags, at=moved) if r["path"] == str(done)]
+    assert (row["reason"], row["eligible"]) == ("merged", True)
+
+
 def test_git_removes_a_worktree_a_process_stands_in(world):
     """The raw behaviour: nothing in git says a session is working there."""
     done = world.merged_worktree("done")

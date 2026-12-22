@@ -18,6 +18,12 @@ not in here, whatever it cost to build.
 A release closes with a `### Choices` section when a decision in it is worth
 the reader's time: what was chosen, and what the alternative failed to do.
 
+## Unreleased
+
+### Fixed
+
+`gw prune` and `gw remove` assess every worktree when git cannot open one of them, as happens to all of a repository's worktrees once the repository is moved or renamed. The row reads `keep` with the reason `unreadable`, quotes git's error and names `git worktree repair`, which relinks the worktrees when run from the moved repository. No `--delete` value lifts it.
+
 ## 0.19.0 - 2026-12-20
 
 ### Changed
