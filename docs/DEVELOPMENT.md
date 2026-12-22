@@ -278,7 +278,7 @@ ERROR:   tag(s) at HEAD: v9.9.9
 ERROR:   version given:  0.1.0
 ```
 
-`release_tag_by = "github"` in `.toolfile` assigns tag creation to `publish.yml`,
+`release_tag_by: github` in `.releasetools.yaml` assigns tag creation to `publish.yml`,
 which creates it with the workflow's `GITHUB_TOKEN`. An explicit release
 dispatches `publish.yml` with the version and the release commit. The workflow
 also accepts version-tag pushes. Shipping a pull request does not dispatch it.

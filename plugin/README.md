@@ -84,7 +84,7 @@ Every skill runs without these plugins. Each adds a step when it is installed.
 
 | Plugin | What it adds | Checked against |
 | --- | --- | --- |
-| [release](https://github.com/releasetools/agent-plugins/tree/main/plugins/release#readme) | `ship-it` writes the change's release note with `release:write`. Under `release_tag_by = "user"` it publishes tags with `release:tag`, which needs 0.13.0 or newer | 0.14.0 |
+| [release](https://github.com/releasetools/agent-plugins/tree/main/plugins/release#readme) | `ship-it` writes the change's release note with `release:write`. Under `release_tag_by: user` it publishes tags with `release:tag`, which needs 0.19.0 or newer | 0.14.0 |
 | [technical-writer](https://github.com/MihaiBojin/agent-plugins/tree/main/plugins/technical-writer#readme) | `describe-pr` and `ship-it` write the title and the body with `write-pr-description` | 0.7.2 |
 
 ## What runs without asking
@@ -180,12 +180,12 @@ request, what was wrong, what fixed it. `--hold-merge` does everything but
 the merge, and prints the one `gw merge` or `glab` command that makes it with the
 prepared subject and body. It also holds release tags.
 
-`release_tag_by`, in the `[releasetools]` table of the repository's root
-`.toolfile`, sets the publication owner.
+`release_tag_by`, under `release:` in the repository's
+`.releasetools.yaml`, sets the publication owner.
 
 | `release_tag_by` | After a confirmed merge onto the release branch |
 | --- | --- |
-| `user` | `release:tag` publishes signed tags for version changes at each landed commit. Release plugin 0.13.0 checks the prospective merge. Its scoped publisher permission is needed when a version changes. |
+| `user` | `release:tag` publishes signed tags for version changes at each landed commit. Release plugin 0.19.0 checks the prospective merge. Its scoped publisher permission and your approval of the checkout in `release.json` are needed when a version changes. |
 | unset | A release requires a separate request. |
 | `github` or `ci` | A workflow owns the tag. Shipping neither tags nor dispatches a release. |
 
