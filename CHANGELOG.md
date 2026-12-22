@@ -20,6 +20,10 @@ the reader's time: what was chosen, and what the alternative failed to do.
 
 ## 0.19.1 - 2026-12-22
 
+### Changed
+
+`ship-it` reads who creates a release tag from `release_tag_by` under `release:` in `.releasetools.yaml`, and needs release plugin 0.19.0 to publish. Under `user` it also needs the user's approval for the checkout, `"tag": true` in `release.json` under `~/.claude` or the Codex home. Without that approval it stops before a merge that changes a version. A root `.toolfile` with a `[releasetools]` table blocks the merge.
+
 ### Fixed
 
 `gw prune` and `gw remove` assess every worktree when git cannot open one of them, as happens to all of a repository's worktrees once the repository is moved or renamed. The row reads `keep` with the reason `unreadable`, quotes git's error and names `git worktree repair`, which relinks the worktrees when run from the moved repository. No `--delete` value lifts it.

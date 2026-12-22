@@ -294,7 +294,7 @@ The [agent plugin](plugin/README.md) provides six skills for Claude Code
 and Codex. They update branches through conflicts, inspect checks, maintain
 pull request descriptions, ship changes through merge, prune approved
 worktrees and configure permissions. In repositories that set
-`release_tag_by = "user"`, shipping includes the exact signed tags for version changes
+`release_tag_by: user`, shipping includes the exact signed tags for version changes
 in confirmed merges. See the [shipping guide](plugin/README.md#ship-it).
 
 Install the plugin from the `mihaibojin` marketplace as its README

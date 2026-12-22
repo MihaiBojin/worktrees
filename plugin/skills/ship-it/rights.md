@@ -34,7 +34,7 @@ Aborting an update requires the user to authorize that action separately.
 ## Exact release tags
 
 A review that changes a project version on the release branch under
-`release_tag_by = "user"` also needs permission
+`release_tag_by: user` also needs permission
 to run the installed release helper's `publish --commit` command. Read
 the installed `release:tag` skill to locate its helper. Run
 `node 'HELPER' permissions codex` or `node 'HELPER' permissions claude`
@@ -45,7 +45,12 @@ permission against the active allow and deny rules. Confirm that client,
 user and repository policy permit signing and publishing these exact
 tags. An allowed wrapper cannot override a prohibition on tag publication.
 
-A missing permission blocks an opted-in release merge. The user can invoke
+The user's approval for the checkout is a separate gate: `"tag": true` under
+the main checkout's path in `release.json`, in `~/.claude` or the Codex home.
+The helper's `impact` reports it as `approved`, and `publish` refuses without
+it. `release_tag_by: user` comes from the repository and is not that approval.
+
+A missing permission or approval blocks an opted-in release merge. The user can invoke
 `release:preflight` explicitly to review the installed helper's scoped rule
 and approve installation. Ship-it never edits permissions or adds a general
 Node or Git push allowance itself. Its release flow uses the checked publisher

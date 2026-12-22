@@ -525,7 +525,7 @@ def test_ship_it_fetches_a_fork_review_at_its_checked_head(world, ref) -> None:
     world.git("clone", "--no-local", "--quiet", str(world.repo), str(clone))
     original = world.git("rev-parse", "HEAD", at=clone)
     world.git("switch", "--detach", original)
-    reviewed = world.commit(".toolfile", '[releasetools]\nrelease_tag_by = "user"\n')
+    reviewed = world.commit(".releasetools.yaml", "release:\n  release_tag_by: user\n")
     world.git("update-ref", ref.replace("NUMBER", "41"), reviewed)
     world.git("switch", "main")
     with pytest.raises(subprocess.CalledProcessError):
@@ -547,8 +547,8 @@ def test_ship_it_fetches_a_fork_review_at_its_checked_head(world, ref) -> None:
             text=True,
         )
         assert proc.returncode == status, proc.stderr
-    config = world.git("show", reviewed + ":.toolfile", at=clone)
-    assert config.endswith('release_tag_by = "user"')
+    config = world.git("show", reviewed + ":.releasetools.yaml", at=clone)
+    assert config.endswith("release_tag_by: user")
     assert world.git("rev-parse", "HEAD", at=clone) == original
     assert world.git("rev-parse", "origin/main", at=clone) == original
 
