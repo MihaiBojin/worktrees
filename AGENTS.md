@@ -897,6 +897,10 @@ disclosure first. `--yes` grants neither. A protection a value lifts ends
 with every value its row needs, and only when those values make the row
 eligible, so one hint followed alone frees it; the prune skill's jq reads
 that wording, and `tests/test_plugin.py` runs it.
+A worktree whose directory is there and whose `.git` link git cannot follow,
+as after the repository moves, is `unreadable`: `git_dirs` is the first call
+into the checkout, and its failure is that row's protection, with
+`git worktree repair` as the command, and never ends the assessment.
 A worktree another process has its working directory in is `in-use`, in
 `gw prune` and `gw remove` alike, since the prune skill removes through
 `gw remove`, and no `--delete` value lifts it. `occupants.standing_in` lists

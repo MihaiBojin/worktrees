@@ -15,6 +15,7 @@ if TYPE_CHECKING:
 
 from . import merged, occupants, progress
 from . import repo as R
+from .errors import GitError
 from .git import git
 
 REMOVE = "remove"
@@ -26,6 +27,7 @@ MAIN = "main-checkout"
 CURRENT = "current"
 LOCKED = "locked"
 MISSING = "missing"
+UNREADABLE = "unreadable"
 IN_USE = "in-use"
 SUBMODULE = "submodule"
 IN_PROGRESS = "in-progress"
@@ -88,6 +90,23 @@ def in_use_fact(found: list[tuple[int, str]]) -> prune.Fact:
     )
     command = "ps -o pid,tty,command -p " + ",".join(str(pid) for pid, _ in found)
     return prune.Fact(IN_USE, "", f"{held} {command}", f"{held}:", (command,))
+
+
+def unreadable_fact(exc: GitError) -> prune.Fact:
+    """A checkout git cannot open, and the command that relinks it.
+
+    Its `.git` file names the repository by absolute path, so moving the
+    repository leaves the directory in place and the link pointing nowhere.
+    """
+    from . import prune
+
+    said = " ".join(str(exc).partition("\n")[2].split()) or str(exc)
+    held = (
+        f"git cannot read it ({said}); if the repository was moved, relink "
+        "its worktrees and retry; run"
+    )
+    command = "git worktree repair"
+    return prune.Fact(UNREADABLE, "", f"{held} {command}", f"{held}:", (command,))
 
 
 def lock_gone(reason: str) -> int | None:
@@ -376,6 +395,7 @@ def assess(
         ignored_paths: tuple[str, ...] = ()
         ignored_groups: tuple[str, ...] = ()
         reflogs: dict[bool, tuple[tuple[str, str], ...]] = {}
+        dirs: tuple[str, str] | None = None
         if wt.path != main and not Path(wt.path).is_dir():
             # A locked worktree keeps its record while its directory is away,
             # on a removable disk say. git refuses to remove it until it is
@@ -387,8 +407,13 @@ def assess(
             elif wt.path in occupied:
                 hard.append(in_use_fact(occupied[wt.path]))
             progress.say(f"{wt.label}: reading its status")
+            try:
+                dirs = git_dirs(wt.path)
+            except GitError as exc:
+                hard.append(unreadable_fact(exc))
+        if dirs:
+            gitdir, store = dirs
             status = R.status_of(wt.path)
-            gitdir, store = git_dirs(wt.path)
             submodule = submodule_protection(wt.path, store)
             if submodule:
                 hard.append(prune.Fact(SUBMODULE, "", submodule))
