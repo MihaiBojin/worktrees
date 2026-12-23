@@ -13,8 +13,8 @@ gwbs --only keep
 ```
 
 Each row's verdict is `remove` or `keep`, and its `reason` says why:
-`merged` for matching cached forge evidence, local ancestry, squash or
-content proof, or commits made on it that sit on the assessed head's
+`merged` for matching cached forge evidence, local ancestry, squash, stack
+or content proof, or commits made on it that sit on the assessed head's
 first-parent history; `unused` for a tip there with no commit made on it;
 `stale` for one whose reflog is gone; `closed` and `open` for a cached
 request at the tip; `pushed` and `unpushed` for commits outside the head;

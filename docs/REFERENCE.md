@@ -75,7 +75,7 @@ a checkout or protection fact, the completion checks run in this order:
 2. A tip on the assessed head's first-parent history reads its branch's
    reflog: a commit made on the branch gives `merged`; another entry, or
    `core.logAllRefUpdates=false`, gives `unused`; no entry gives `stale`.
-3. Local ancestry, squash or content proof gives `merged`.
+3. Local ancestry, squash, content or stack proof gives `merged`.
 4. Absent or invalid evidence gives `unknown`.
 5. A cached request at the tip gives `closed` or `open`.
 6. Commits a remote-tracking ref holds give `pushed`, others `unpushed`.
@@ -87,7 +87,12 @@ row reads `keep`. Tables, JSON, counts and `--only` use this verdict.
 Removal deletes the branch's reflog, and the worktree's own HEAD reflog.
 Assessment lists the commits those reach and no ref, worktree HEAD or kept
 reflog does, from `git rev-list COMMITS --not --all`, and keeps each whose
-own patch-id the head lacks since its merge base. Under `--keep-branch` only
+own patch-id the head lacks since its merge base and whose change would
+alter the head's tree. `git merge-tree --write-tree --merge-base` answers
+the second, which frees an amended draft whose change landed under a
+different patch-id. A conflict, including a later head edit to the same
+lines, keeps the commit, and so does Git before 2.40, which lacks
+`--merge-base`. Under `--keep-branch` only
 the worktree's reflog goes. Those commits hold the row back with a
 protection naming `git show SHA` for each, and `--delete reflog` lifts it.
 
@@ -108,6 +113,13 @@ counterpart does not extend it. Local content proof compares every changed
 path from merge base to branch tip with the head tree, including modes and
 deletions. A stacked branch can retain an intermediate state the head later
 edited; content alone cannot prove that stack finished.
+
+Stack proof covers a branch stacked on others whose requests each landed as
+their own squash while the branch here kept every commit below it. Its
+commits, oldest first from the merge base, split into runs, and each run's
+combined patch has the patch-id of a head commit after the merge base. The
+row's `proof` reads `squash`. Only the tip is asked, so `gw push` and the
+commits `gw fast-forward` drops read the other proofs alone.
 
 Forge proof requires a merged request for the exact source tip, verified
 source repository, target repository and head branch, plus a merge commit

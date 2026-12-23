@@ -57,7 +57,8 @@ _PROOFS = "git-worktrees-proofs.json"
 # The proof rules a file was written under. A file with any other value,
 # none included, is asked again: under rule 1 a patch-id ignored whitespace,
 # so a branch differing from the head only in indentation read as merged.
-_RULES = 2
+# Under rule 2 a reflog commit's change was in the head by patch-id alone.
+_RULES = 3
 
 
 class _Proofs:
@@ -90,6 +91,7 @@ class _Proofs:
         valid: dict[str, Callable[[object], bool]] = {
             "proof": lambda v: v is None or _proof(v) is not None,
             "change": lambda v: isinstance(v, bool),
+            "stack": lambda v: isinstance(v, bool),
         }
         for kind, check in valid.items():
             entries = found.get(kind)
@@ -390,6 +392,38 @@ def content_matches(
     return touched.isdisjoint(different)
 
 
+def stack_matches(
+    tip: str, head: str, repo: str | os.PathLike[str] | None = None
+) -> bool:
+    """Every commit of the branch is in the head as one squash per request of
+    a stack: from the fork, each run of commits up to the tip has the patch-id
+    of a head commit, and the next run starts where one ends.
+
+    For a branch stacked on another whose request landed first, and which was
+    not rebased here before its own landed.
+    """
+    fork = merge_base(head, tip, repo=repo).value
+    if not fork:
+        return False
+    upstream = _upstream_ids(fork, head, repo, None)
+    landed = [fork]
+    # shortcut: a diff and a patch-id per commit; feed every diff to one
+    # `git patch-id` if long unmerged branches make an assessment slow.
+    for commit in reversed(own_commits(head, tip, repo=repo).lines):
+        if any(_run_in(start, commit, upstream, repo) for start in reversed(landed)):
+            landed.append(commit)
+    return landed[-1] == tip
+
+
+def _run_in(
+    start: str, end: str, upstream: set[str], repo: str | os.PathLike[str] | None
+) -> bool:
+    """The change from `start` to `end` is one of the head's patches."""
+    ids = patch_ids(input=combined_patch(start, end, repo=repo).out, repo=repo)
+    # A run that changes nothing has nothing to lose.
+    return not ids.lines or ids.lines[0].split()[0] in upstream
+
+
 @git("rev-list --first-parent $head")
 def first_parent_history(head: str) -> None:
     """Every commit on the assessed head's first-parent history."""
@@ -467,8 +501,8 @@ def reflog_only(
     lacks, each with its subject.
 
     `lose` names the commits of the reflogs a removal deletes, `keep` those of
-    the reflogs it leaves. A commit counts as in the head when its own patch
-    is there since it forked; one this partial clone cannot read counts as
+    the reflogs it leaves. A commit counts as in the head when `change_in`
+    says so; one this partial clone cannot read counts as
     missing.
     """
     commits = unreachable(lose, keep, repo=repo).lines if lose else []
@@ -493,7 +527,8 @@ def change_in(
     repo: str | os.PathLike[str] | None = None,
     upstream: dict[str, set[str]] | None = None,
 ) -> bool:
-    """The commit's own change is in the head, by patch-id since it forked."""
+    """The commit's own change is in the head: its patch-id is there since it
+    forked, or merging it into the head leaves the head's tree as it is."""
     return bool(
         _saved(
             "change",
@@ -519,7 +554,18 @@ def _change_in(
     if not ids.lines:
         # It changes nothing, so nothing of it can be lost.
         return True
-    return ids.lines[0].split()[0] in _upstream_ids(base, head, repo, upstream)
+    if ids.lines[0].split()[0] in _upstream_ids(base, head, repo, upstream):
+        return True
+    # An amended draft's patch is not the head's, though its change may be.
+    merge = merged_tree(parent, head, commit, repo=repo)
+    return merge.code == 0 and merge.lines[:1] == [tree_of(head, repo=repo).value]
+
+
+# Writes the tree and touches no checkout. 1 is a conflict; 129 is git before
+# 2.40, which lacks --merge-base, and proves nothing.
+@git("merge-tree --write-tree --merge-base=$base $onto $commit", ok=(0, 1, 129))
+def merged_tree(base: str, onto: str, commit: str) -> None:
+    """The tree `commit`'s changes since `base` make on `onto`."""
 
 
 def branch_proof(
@@ -573,7 +619,7 @@ def branch_proof(
             data,
         )
     try:
-        found = _local_proof(sha, head, repo)
+        found = _local_proof(sha, head, repo) or _stack_proof(sha, head, repo)
     except MissingObjects:
         lacking.set()
         return UNKNOWN, LACKING, "", data
@@ -647,6 +693,17 @@ def _local_proof(
     """The first local proof that the tip's change is in the head, if any."""
     found = _saved("proof", sha, head, repo, lambda: _prove(sha, head, repo, upstream))
     return _proof(found)
+
+
+def _stack_proof(
+    sha: str, head: str, repo: str | os.PathLike[str] | None
+) -> tuple[str, str] | None:
+    """The tip's stack proof, for a tip no local proof settles. Asked of the
+    tip alone: asked of every commit, as `_newest_proved` would, each walk
+    repeats the one below it."""
+    if _saved("stack", sha, head, repo, lambda: stack_matches(sha, head, repo)):
+        return "squash", "each request of its stack is a squash in the head branch"
+    return None
 
 
 def _prove(

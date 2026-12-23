@@ -862,8 +862,10 @@ belongs to the assessed head, not a divergent local counterpart.
 
 Removing a worktree deletes its HEAD reflog and deleting a branch its
 reflog. `merged.reflog_only` lists the commits only those reach, by
-`rev-list --not --all`, and keeps each whose own patch-id the head lacks;
-they hold the row back until `--delete reflog`, which `--delete all`
+`rev-list --not --all`, and keeps each whose own patch-id the head lacks
+and whose change, merged into the head by `git merge-tree`, would change
+the head's tree: an amended draft's patch-id is not the head's, though its
+change can be. They hold the row back until `--delete reflog`, which `--delete all`
 includes and which `--keep-branch` takes, as it takes `--delete stale-lock`.
 
 Patch-ids come from `git patch-id --verbatim`, Git 2.39 onward, which

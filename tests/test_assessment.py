@@ -492,6 +492,36 @@ def test_historical_combined_squash_proof_survives_later_head_edit(world):
     assert merged.squash_matches("refs/heads/feature", "refs/heads/main")
 
 
+@pytest.mark.parametrize(
+    ("below", "unfinished", "want"),
+    [
+        (1, False, ("remove", "merged")),
+        (2, False, ("remove", "merged")),
+        (1, True, ("keep", "unpushed")),
+    ],
+)
+def test_stack_squashed_one_request_at_a_time_is_merged(world, below, unfinished, want):
+    # Each request of a stack lands as its own squash, and the top branch is
+    # never rebased here, so its commits still carry every branch below it.
+    base = "main"
+    for level in range(below):
+        wt = world.worktree(f"below-{level}", base)
+        world.commit(f"below-{level}", "below\n", at=wt)
+        base = f"below-{level}"
+    top = world.worktree("top", base)
+    world.commit("top", "first\n", at=top)
+    world.commit("top", "second\n", at=top)
+    for branch in [f"below-{level}" for level in range(below)] + ["top"]:
+        world.git("merge", "--quiet", "--squash", branch)
+        world.git("commit", "--quiet", "-m", f"squash {branch}")
+    world.commit("top", "later upstream edit\n")
+    if unfinished:
+        world.commit("unfinished", at=top)
+    row = next(r for r in rows(world) if r["branch"] == "top")
+    assert (row["verdict"], row["reason"]) == want
+    assert row["proof"] == ("" if unfinished else "squash")
+
+
 def test_git_wrapper_standard_input_is_data(world):
     from worktrees.git import git
 
@@ -1102,6 +1132,29 @@ def test_a_rebased_predecessor_whose_change_merged_holds_nothing_back(world):
     assert row["protections"] == []
 
 
+@pytest.mark.parametrize(
+    ("draft", "protected"), [("a\n", False), ("a\ndropped\n", True)]
+)
+def test_an_amended_draft_holds_back_only_a_change_the_head_lacks(
+    world, draft, protected
+):
+    """A draft whose change merged into the head leaves the tree as it is
+    holds nothing back, whatever its patch-id."""
+    wt = world.worktree("topic")
+    lost = world.commit("draft.txt", draft, at=wt)
+    (wt / "draft.txt").write_text("a\n")
+    (wt / "more.txt").write_text("more\n")
+    world.git("add", "--", "draft.txt", "more.txt", at=wt)
+    world.git("commit", "--quiet", "--amend", "--no-edit", at=wt)
+    world.git("merge", "--quiet", "--squash", "topic")
+    world.git("commit", "--quiet", "-m", "squash topic")
+    world.commit("more.txt", "more\nlater\n")
+    row = next(r for r in rows(world) if r["branch"] == "topic")
+    assert (row["verdict"], row["reason"]) == ("remove", "merged")
+    assert row["needs"] == (["reflog"] if protected else [])
+    assert (lost[:12] in " ".join(row["protections"])) is protected
+
+
 def test_keep_branch_takes_reflog_for_commits_only_the_worktree_saw(world):
     """--keep-branch keeps the branch's reflog, never the worktree's own."""
     wt = finished(world)
@@ -1212,7 +1265,7 @@ def test_a_proof_is_asked_once_and_kept_while_the_head_stands(world):
     assert "patch-id" in log and "status --porcelain" in log
     saved = json.loads((world.repo / ".git" / PROOFS).read_text())
     assert saved["head"] == world.git("rev-parse", "main")
-    assert saved["rules"] == 2
+    assert saved["rules"] == 3
     assert saved["proof"][squashed][0] == "squash"
     assert saved["proof"][unfinished] is None
 
@@ -1261,11 +1314,11 @@ def test_proofs_start_again_when_the_head_moves(world):
     [
         "not json",
         "[]",
-        '{"rules": 2, "head": 7}',
-        '{"rules": 2, "head": "HEAD", "proof": {"SHA": ["squash"]}}',
-        '{"rules": 2, "head": "HEAD", "proof": {"SHA": ["forge", "said so"]}}',
-        '{"rules": 2, "head": "HEAD", "proof": {"SHA": "merged"}}',
-        '{"rules": 2, "head": "HEAD", "proof": []}',
+        '{"rules": 3, "head": 7}',
+        '{"rules": 3, "head": "HEAD", "proof": {"SHA": ["squash"]}}',
+        '{"rules": 3, "head": "HEAD", "proof": {"SHA": ["forge", "said so"]}}',
+        '{"rules": 3, "head": "HEAD", "proof": {"SHA": "merged"}}',
+        '{"rules": 3, "head": "HEAD", "proof": []}',
         # Written under the rule whose patch-ids ignored whitespace.
         '{"head": "HEAD", "proof": {"SHA": ["squash", "patch"]}}',
         '{"rules": 1, "head": "HEAD", "proof": {"SHA": ["squash", "patch"]}}',
