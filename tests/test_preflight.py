@@ -262,7 +262,7 @@ def test_codex_config(world, network, config, status) -> None:
     ("version", "status", "fix"),
     [
         ("", "missing", "https://github.com/MihaiBojin/worktrees#install"),
-        ("0.0.1", "wrong", f"Pin it to v{__version__}:"),
+        ("0.0.1", "wrong", "Run `fisher update` or `antidote update`"),
         ("999.0.0", "wrong", "Upgrade them with `uv tool upgrade git-worktrees`."),
     ],
 )

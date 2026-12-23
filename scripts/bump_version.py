@@ -4,8 +4,8 @@
 
 `uv version` writes `pyproject.toml` and `uv.lock`, and the wheel reads it
 from there. The shell plugins carry a copy of their own, because Fisher and
-Antidote install them from a git tag rather than from anything built, and the
-README's install lines name that tag. The agent plugin's three manifests carry
+Antidote install them from git rather than from anything built, and the
+README's sample output shows it. The agent plugin's three manifests carry
 one too: a marketplace installs it from a tag, and a client sees an update only
 when the version moves. `.releasetools.yaml` runs this as the
 release's bump, and `tests/test_version.py` fails when a copy disagrees with
@@ -35,8 +35,6 @@ STAMPS: dict[str, tuple[str, ...]] = {
     "plugin/.codex-plugin/plugin.json": ('"version": "{}"',),
     "plugin/plugin.json": ('"version": "{}"',),
     "README.md": (
-        "MihaiBojin/worktrees@v{}",
-        "MihaiBojin/worktrees branch:v{}",
         "worktrees {}: git worktree commands",
         "The shell plugin here is {}, the same release",
     ),

@@ -224,7 +224,7 @@ Both plugins export `WORKTREES_PLUGIN_VERSION`, the release they came from:
 `gw --help` and `gw version` compare it with `__version__`, in Python; the shell
 files hold the value and no logic. Nothing built can stamp a file a plugin
 manager copies from git, so `scripts/bump_version.py` writes it at release,
-along with the tag in the README's install lines, and `tests/test_version.py`
+along with the README's sample output, and `tests/test_version.py`
 fails when a copy disagrees with `pyproject.toml`.
 
 Nothing installs this from a checkout on the user's disk. It is consumed as a

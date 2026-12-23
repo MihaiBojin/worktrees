@@ -1,5 +1,5 @@
 """`pyproject.toml` declares the version and `gw version` reads that one. The
-shell plugins and the README's install lines carry copies, which
+shell plugins and the README's sample output carry copies, which
 `scripts/bump_version.py` writes and these hold to it."""
 
 from __future__ import annotations
@@ -180,7 +180,7 @@ def test_a_line_the_bump_cannot_find_changes_nothing(tmp_path) -> None:
     ("plugin", "same", "says"),
     [
         ("0.6.0", True, "the same release as these commands"),
-        ("0.5.1", False, "older than these commands.\nPin it to v0.6.0"),
+        ("0.5.1", False, "older than these commands.\nRun `fisher update`"),
         ("0.10.0", False, "newer than these commands.\nUpgrade them"),
         ("0.6.0.post1", False, "and these commands are 0.6.0"),
         ("", False, "No shell plugin here says which release it is"),

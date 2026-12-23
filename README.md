@@ -26,20 +26,20 @@ its executable directory is missing from `PATH`, run `uv tool update-shell`
 and restart your shell. Upgrade the commands with `uv tool upgrade git-worktrees`.
 
 The commands work from any shell. Install the matching fish or zsh plugin
-for completions, shortcuts and directory changes. Pin the plugin to the
-release that `gw version` reports; an unpinned plugin follows `main`, which
-can contain unreleased changes.
+for completions, shortcuts and directory changes. The plugin follows `main`,
+which can contain unreleased changes.
 
 ### fish
 
 With [Fisher](https://github.com/jorgebucaran/fisher) installed, run:
 
 ```fish
-fisher install MihaiBojin/worktrees@v0.20.1
+fisher install MihaiBojin/worktrees
 ```
 
-To change release, edit the tag in `$__fish_config_dir/fish_plugins`, then
-run `fisher update`. Use the same procedure to pin an untagged installation.
+Update it with `fisher update`, then open a new shell. An installation with a
+tag, such as `mihaibojin/worktrees@v0.20.0`, stays at that tag: remove the tag
+in `$__fish_config_dir/fish_plugins`, then run `fisher update`.
 
 ### zsh
 
@@ -47,7 +47,7 @@ With [Antidote](https://antidote.sh/) installed, add this line to its plugin
 list, normally `~/.zsh_plugins.txt`, and open a new shell:
 
 ```text
-MihaiBojin/worktrees branch:v0.20.1 path:zsh/plugins/worktrees
+MihaiBojin/worktrees path:zsh/plugins/worktrees
 ```
 
 Completion needs `compinit`. If your shell configuration does not run it,
@@ -57,13 +57,15 @@ add this after the plugin loads:
 autoload -Uz compinit && compinit
 ```
 
-To change the tag, first remove Antidote's clone:
+Update it with `antidote update`, then open a new shell. A line with
+`branch:` and a tag stays at that tag. To follow `main`, first remove
+Antidote's clone:
 
 ```zsh
 antidote purge MihaiBojin/worktrees
 ```
 
-Then edit the tag in the plugin list and open a new shell. Editing the list
+Then remove `branch:` and its tag from the plugin list and open a new shell. Editing the list
 after the purge makes Antidote rebuild its generated bundle.
 
 ### Check the installation
@@ -72,8 +74,8 @@ Run `gw --help`. With matching command and shell releases, its output
 includes:
 
 ```console
-worktrees 0.20.1: git worktree commands that refuse to lose work
-The shell plugin here is 0.20.1, the same release as these commands.
+worktrees 0.20.2: git worktree commands that refuse to lose work
+The shell plugin here is 0.20.2, the same release as these commands.
 ```
 
 Upgrade the commands and the shell plugin together. For development from a
