@@ -26,6 +26,8 @@ the reader's time: what was chosen, and what the alternative failed to do.
 
 A commit that only a removed reflog reaches, such as a draft that `git commit --amend` replaced, no longer holds a row back when merging its change into the head branch would leave the head's tree unchanged. It used to need `--delete reflog` whenever its patch-id matched no head commit. A draft whose wording the amend changed, or whose lines the head branch edited later, still needs it.
 
+Ctrl-C pressed the moment a prompt or the worktree list appears cancels it. `gw` could miss that press and keep waiting for a key.
+
 ## 0.20.0 - 2026-12-22
 
 ### Changed

@@ -385,6 +385,8 @@ no sequence is a key of its own, so two escapes written together are two.
 
 The terminal goes into cbreak mode
 through the stdlib's `termios`, so ctrl-c still raises `KeyboardInterrupt`.
+A signal that lands just before the read blocks would wait for the next key,
+so `_cbreak` points `signal.set_wakeup_fd` at a pipe and `_keys` waits on both.
 Both switches use `TCSANOW`: `TCSAFLUSH` discards keys typed before the list
 appears, and `TCSADRAIN` blocks on an echo queue nothing reads, which is how
 the pty tests hang.

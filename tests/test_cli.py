@@ -1139,6 +1139,41 @@ def test_ctrl_c_at_every_prompt(world, entry, args, prompt, table) -> None:
     assert all((path / "README").exists() for path in paths)
 
 
+def test_ctrl_c_that_does_not_interrupt_the_read_still_cancels() -> None:
+    """SIGINT goes to another thread, so the blocked read never sees it."""
+    code = """
+import signal, threading, time
+from worktrees import pick
+threading.Thread(target=time.sleep, args=(60,), daemon=True).start()
+signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT})
+try:
+    pick.yes("go? [y/N] ")
+except KeyboardInterrupt:
+    raise SystemExit(130)
+"""
+    parent, child = pty.openpty()
+    try:
+        with subprocess.Popen(
+            [sys.executable, "-c", code], stdin=child, stderr=subprocess.PIPE
+        ) as proc:
+            try:
+                assert proc.stderr is not None
+                seen = b""
+                while b"[y/N] " not in seen:
+                    chunk = os.read(proc.stderr.fileno(), 4096)
+                    assert chunk, seen.decode()
+                    seen += chunk
+                # Long enough for the child to block waiting for a key.
+                time.sleep(0.3)
+                proc.send_signal(signal.SIGINT)
+                assert proc.wait(timeout=15) == 130
+            finally:
+                proc.kill()
+    finally:
+        os.close(child)
+        os.close(parent)
+
+
 def test_status_lists_the_main_checkout_and_never_proposes_it(world) -> None:
     """A listing that leaves it out shows one row where `git worktree list`
     shows two, which reads as though something went missing."""
