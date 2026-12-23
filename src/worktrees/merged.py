@@ -57,7 +57,8 @@ _PROOFS = "git-worktrees-proofs.json"
 # The proof rules a file was written under. A file with any other value,
 # none included, is asked again: under rule 1 a patch-id ignored whitespace,
 # so a branch differing from the head only in indentation read as merged.
-_RULES = 2
+# Under rule 2 a reflog commit's change was in the head by patch-id alone.
+_RULES = 3
 
 
 class _Proofs:
@@ -552,7 +553,18 @@ def _change_in(
     if not ids.lines:
         # It changes nothing, so nothing of it can be lost.
         return True
-    return ids.lines[0].split()[0] in _upstream_ids(base, head, repo, upstream)
+    if ids.lines[0].split()[0] in _upstream_ids(base, head, repo, upstream):
+        return True
+    # An amended draft's patch is not the head's, though its change may be.
+    merge = merged_tree(parent, head, commit, repo=repo)
+    return merge.code == 0 and merge.lines[:1] == [tree_of(head, repo=repo).value]
+
+
+# Writes the tree and touches no checkout. 1 is a conflict; 129 is git before
+# 2.40, which lacks --merge-base, and proves nothing.
+@git("merge-tree --write-tree --merge-base=$base $onto $commit", ok=(0, 1, 129))
+def merged_tree(base: str, onto: str, commit: str) -> None:
+    """The tree `commit`'s changes since `base` make on `onto`."""
 
 
 def branch_proof(

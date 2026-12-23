@@ -24,6 +24,8 @@ the reader's time: what was chosen, and what the alternative failed to do.
 
 `gw prune`, `gw remove`, `gw branch status` and `gw branch prune` read a stacked branch as `merged` when each request of its stack landed as its own squash and the branch here was never rebased. The row used to read `unpushed`, because the branch's commits still carry the requests below it. `gw fast-forward` reads the same proof, so it now moves on from such a branch.
 
+A commit that only a removed reflog reaches, such as a draft that `git commit --amend` replaced, no longer holds a row back when merging its change into the head branch would leave the head's tree unchanged. It used to need `--delete reflog` whenever its patch-id matched no head commit. A draft whose wording the amend changed, or whose lines the head branch edited later, still needs it.
+
 ## 0.20.0 - 2026-12-22
 
 ### Changed

@@ -87,7 +87,12 @@ row reads `keep`. Tables, JSON, counts and `--only` use this verdict.
 Removal deletes the branch's reflog, and the worktree's own HEAD reflog.
 Assessment lists the commits those reach and no ref, worktree HEAD or kept
 reflog does, from `git rev-list COMMITS --not --all`, and keeps each whose
-own patch-id the head lacks since its merge base. Under `--keep-branch` only
+own patch-id the head lacks since its merge base and whose change would
+alter the head's tree. `git merge-tree --write-tree --merge-base` answers
+the second, which frees an amended draft whose change landed under a
+different patch-id. A conflict, including a later head edit to the same
+lines, keeps the commit, and so does Git before 2.40, which lacks
+`--merge-base`. Under `--keep-branch` only
 the worktree's reflog goes. Those commits hold the row back with a
 protection naming `git show SHA` for each, and `--delete reflog` lifts it.
 
