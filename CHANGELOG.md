@@ -18,13 +18,15 @@ not in here, whatever it cost to build.
 A release closes with a `### Choices` section when a decision in it is worth
 the reader's time: what was chosen, and what the alternative failed to do.
 
-## Unreleased
+## 0.20.1 - 2026-12-23
 
 ### Fixed
 
 `gw prune`, `gw remove`, `gw branch status` and `gw branch prune` read a stacked branch as `merged` when each request of its stack landed as its own squash and the branch here was never rebased. The row used to read `unpushed`, because the branch's commits still carry the requests below it. `gw fast-forward` reads the same proof, so it now moves on from such a branch.
 
 A commit that only a removed reflog reaches, such as a draft that `git commit --amend` replaced, no longer holds a row back when merging its change into the head branch would leave the head's tree unchanged. It used to need `--delete reflog` whenever its patch-id matched no head commit. A draft whose wording the amend changed, or whose lines the head branch edited later, still needs it.
+
+Ctrl-C pressed the moment a prompt or the worktree list appears cancels it. `gw` could miss that press and keep waiting for a key.
 
 ## 0.20.0 - 2026-12-22
 

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import select
+import signal
 import sys
 import termios
 import tty
@@ -217,14 +218,23 @@ def _cbreak() -> Iterator[Iterator[str]]:
     ctrl-c still raises KeyboardInterrupt. TCSANOW both ways, because
     TCSAFLUSH throws away whatever was typed before the list or the question
     appeared.
+
+    A signal that lands just before a read blocks does not interrupt it, so
+    signals also write to a pipe that `_keys` waits on.
     """
     fd = sys.stdin.fileno()
     saved = termios.tcgetattr(fd)
-    tty.setcbreak(fd, termios.TCSANOW)
+    wake, signalled = os.pipe()
+    os.set_blocking(signalled, False)
+    previous = signal.set_wakeup_fd(signalled)
     try:
-        yield _keys(fd)
+        tty.setcbreak(fd, termios.TCSANOW)
+        yield _keys(fd, wake)
     finally:
         termios.tcsetattr(fd, termios.TCSANOW, saved)
+        signal.set_wakeup_fd(previous)
+        os.close(wake)
+        os.close(signalled)
 
 
 def _select(
@@ -356,7 +366,7 @@ def _select(
             sys.stderr.write("\n" + "".join(f"{t}\n" for t in drawn) + prompt())
 
 
-def _keys(fd: int) -> Iterator[str]:
+def _keys(fd: int, *wake: int) -> Iterator[str]:
     """Key presses by name, read one byte at a time from a cbreak terminal.
 
     An arrow is `ESC [ A` or, in a terminal's application mode, `ESC O A`.
@@ -365,11 +375,14 @@ def _keys(fd: int) -> Iterator[str]:
     own is told apart by nothing following it within 50ms, since a terminal
     writes a whole sequence at once; a byte that follows it and starts no
     sequence is a key of its own, so two escapes arriving together are two.
-    Printable ASCII is typed into the filter.
+    Printable ASCII is typed into the filter. A byte on `wake` ends the wait
+    for a key, so Python raises the KeyboardInterrupt it holds.
     """
     arrows = {b"A": UP, b"B": DOWN}
     pending = b""
     while True:
+        if not pending:
+            select.select([fd, *wake], [], [])
         byte, pending = (pending or os.read(fd, 1)), b""
         if byte in (b"", b"\x04"):
             yield CANCEL
