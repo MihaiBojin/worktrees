@@ -501,8 +501,8 @@ def reflog_only(
     lacks, each with its subject.
 
     `lose` names the commits of the reflogs a removal deletes, `keep` those of
-    the reflogs it leaves. A commit counts as in the head when its own patch
-    is there since it forked; one this partial clone cannot read counts as
+    the reflogs it leaves. A commit counts as in the head when `change_in`
+    says so; one this partial clone cannot read counts as
     missing.
     """
     commits = unreachable(lose, keep, repo=repo).lines if lose else []
@@ -527,7 +527,8 @@ def change_in(
     repo: str | os.PathLike[str] | None = None,
     upstream: dict[str, set[str]] | None = None,
 ) -> bool:
-    """The commit's own change is in the head, by patch-id since it forked."""
+    """The commit's own change is in the head: its patch-id is there since it
+    forked, or merging it into the head leaves the head's tree as it is."""
     return bool(
         _saved(
             "change",
