@@ -259,9 +259,9 @@ gh workflow run publish.yml --ref main -f version=0.2.0 -f commit=FULL_MERGE_SHA
 
 `uv version` alone is not the bump. It rewrites `pyproject.toml` and
 `uv.lock`, and the shell plugins carry a copy it never sees: Fisher and
-Antidote install them from the tag rather than from anything built, so each
-exports `WORKTREES_PLUGIN_VERSION` written into it, and the README's install
-lines name the tag. `scripts/bump_version.py` writes every one of them, and
+Antidote install them from git rather than from anything built, so each
+exports `WORKTREES_PLUGIN_VERSION` written into it, and the README's sample
+output shows it. `scripts/bump_version.py` writes every one of them, and
 checks each line matches before it writes any. `tests/test_version.py` fails
 when one disagrees with `pyproject.toml`, so a release pull request missing
 one fails its checks before anything is tagged.

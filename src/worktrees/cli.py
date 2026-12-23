@@ -1971,7 +1971,8 @@ def plugin_state() -> tuple[str, bool]:
     if ours and theirs and theirs < ours:
         return (
             f"The shell plugin here is {plugin}, older than these commands.\n"
-            f"Pin it to v{__version__}: https://github.com/MihaiBojin/worktrees#install",
+            "Run `fisher update` or `antidote update`, then open a new shell.\n"
+            "If it is pinned to a tag, see https://github.com/MihaiBojin/worktrees#install",
             False,
         )
     if ours and theirs:

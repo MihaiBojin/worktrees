@@ -18,6 +18,12 @@ not in here, whatever it cost to build.
 A release closes with a `### Choices` section when a decision in it is worth
 the reader's time: what was chosen, and what the alternative failed to do.
 
+## Unreleased
+
+### Changed
+
+`gw version`, `gw --help` and `gw preflight` name `fisher update` and `antidote update` when the shell plugin is older than the commands. The README installs the plugin without a tag, so those updates move it on.
+
 ## 0.20.1 - 2026-12-23
 
 ### Fixed
