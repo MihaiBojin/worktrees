@@ -18,6 +18,12 @@ not in here, whatever it cost to build.
 A release closes with a `### Choices` section when a decision in it is worth
 the reader's time: what was chosen, and what the alternative failed to do.
 
+## Unreleased
+
+### Fixed
+
+`gw prune`, `gw remove`, `gw branch status` and `gw branch prune` read a stacked branch as `merged` when each request of its stack landed as its own squash and the branch here was never rebased. The row used to read `unpushed`, because the branch's commits still carry the requests below it. `gw fast-forward` reads the same proof, so it now moves on from such a branch.
+
 ## 0.20.0 - 2026-12-22
 
 ### Changed

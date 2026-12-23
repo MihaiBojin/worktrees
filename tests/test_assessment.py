@@ -492,6 +492,36 @@ def test_historical_combined_squash_proof_survives_later_head_edit(world):
     assert merged.squash_matches("refs/heads/feature", "refs/heads/main")
 
 
+@pytest.mark.parametrize(
+    ("below", "unfinished", "want"),
+    [
+        (1, False, ("remove", "merged")),
+        (2, False, ("remove", "merged")),
+        (1, True, ("keep", "unpushed")),
+    ],
+)
+def test_stack_squashed_one_request_at_a_time_is_merged(world, below, unfinished, want):
+    # Each request of a stack lands as its own squash, and the top branch is
+    # never rebased here, so its commits still carry every branch below it.
+    base = "main"
+    for level in range(below):
+        wt = world.worktree(f"below-{level}", base)
+        world.commit(f"below-{level}", "below\n", at=wt)
+        base = f"below-{level}"
+    top = world.worktree("top", base)
+    world.commit("top", "first\n", at=top)
+    world.commit("top", "second\n", at=top)
+    for branch in [f"below-{level}" for level in range(below)] + ["top"]:
+        world.git("merge", "--quiet", "--squash", branch)
+        world.git("commit", "--quiet", "-m", f"squash {branch}")
+    world.commit("top", "later upstream edit\n")
+    if unfinished:
+        world.commit("unfinished", at=top)
+    row = next(r for r in rows(world) if r["branch"] == "top")
+    assert (row["verdict"], row["reason"]) == want
+    assert row["proof"] == ("" if unfinished else "squash")
+
+
 def test_git_wrapper_standard_input_is_data(world):
     from worktrees.git import git
 

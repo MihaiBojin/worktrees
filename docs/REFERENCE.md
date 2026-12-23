@@ -75,7 +75,7 @@ a checkout or protection fact, the completion checks run in this order:
 2. A tip on the assessed head's first-parent history reads its branch's
    reflog: a commit made on the branch gives `merged`; another entry, or
    `core.logAllRefUpdates=false`, gives `unused`; no entry gives `stale`.
-3. Local ancestry, squash or content proof gives `merged`.
+3. Local ancestry, squash, content or stack proof gives `merged`.
 4. Absent or invalid evidence gives `unknown`.
 5. A cached request at the tip gives `closed` or `open`.
 6. Commits a remote-tracking ref holds give `pushed`, others `unpushed`.
@@ -108,6 +108,13 @@ counterpart does not extend it. Local content proof compares every changed
 path from merge base to branch tip with the head tree, including modes and
 deletions. A stacked branch can retain an intermediate state the head later
 edited; content alone cannot prove that stack finished.
+
+Stack proof covers a branch stacked on others whose requests each landed as
+their own squash while the branch here kept every commit below it. Its
+commits, oldest first from the merge base, split into runs, and each run's
+combined patch has the patch-id of a head commit after the merge base. The
+row's `proof` reads `squash`. Only the tip is asked, so `gw push` and the
+commits `gw fast-forward` drops read the other proofs alone.
 
 Forge proof requires a merged request for the exact source tip, verified
 source repository, target repository and head branch, plus a merge commit
