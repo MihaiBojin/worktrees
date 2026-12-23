@@ -341,6 +341,7 @@ jobs:
           private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: agent-plugins
+          permission-actions: write
           permission-contents: write
           permission-pull-requests: write
 
@@ -461,10 +462,13 @@ jobs:
       # itself. They register a few seconds after the pull request opens, and
       # `gh pr checks` reports none until then. A failed check, or none after
       # five minutes, fails the job and leaves the pull request to a person.
+      # GitHub cancels a job that waits 15 minutes for a runner, before any of
+      # its steps runs, as the marketplace's macOS job does when macOS runners
+      # are scarce. The job reruns each cancelled check, three times at most.
       # The squash is pinned to the head the checks ran on.
       - name: Merge the pull request once its checks pass
         if: steps.open.outputs.pr != '' || steps.branch.outputs.pr != ''
-        timeout-minutes: 30
+        timeout-minutes: 90
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           PR: ${{ steps.open.outputs.pr || steps.branch.outputs.pr }}
@@ -476,5 +480,29 @@ jobs:
             if [ -n "$count" ] && [ "$count" != 0 ]; then break; fi
             sleep 5
           done
-          gh pr checks "$PR" --watch --fail-fast --interval 10
-          gh pr merge "$PR" --squash --match-head-commit "$head"
+          for reruns in 0 1 2 3; do
+            if gh pr checks "$PR" --watch --interval 10; then
+              gh pr merge "$PR" --squash --match-head-commit "$head"
+              exit 0
+            fi
+            cancelled="$(gh pr checks "$PR" --json bucket,link \
+              --jq '.[] | select(.bucket == "cancel") | .link | capture("/job/(?<id>[0-9]+)").id' || true)"
+            if [ -z "$cancelled" ]; then
+              echo "::error::A check failed on $PR. It waits for a person."
+              exit 1
+            fi
+            if [ "$reruns" = 3 ]; then
+              echo "::error::GitHub cancelled a check on $PR four times. It waits for a person."
+              exit 1
+            fi
+            for job in $cancelled; do
+              echo "Rerunning the cancelled job $job." >&2
+              gh run rerun --repo "$MARKETPLACE" --job "$job"
+            done
+            # The rerun replaces each cancelled check with a queued one.
+            for _ in $(seq 60); do
+              left="$(gh pr checks "$PR" --json bucket --jq '[.[] | select(.bucket == "cancel")] | length' || true)"
+              if [ "$left" = 0 ]; then break; fi
+              sleep 5
+            done
+          done
