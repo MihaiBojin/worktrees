@@ -74,8 +74,8 @@ Run `gw --help`. With matching command and shell releases, its output
 includes:
 
 ```console
-worktrees 0.20.2: git worktree commands that refuse to lose work
-The shell plugin here is 0.20.2, the same release as these commands.
+worktrees 0.20.3: git worktree commands that refuse to lose work
+The shell plugin here is 0.20.3, the same release as these commands.
 ```
 
 Upgrade the commands and the shell plugin together. For development from a
