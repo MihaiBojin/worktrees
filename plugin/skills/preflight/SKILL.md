@@ -2,13 +2,11 @@
 name: preflight
 description: >
   Use when the user calls preflight by name to check or configure Worktrees
-  permissions and plugin setup in Claude Code or Codex, for one project or
-  the user account.
+  permissions and plugin setup in Claude Code or Codex, for the user
+  account.
 disable-model-invocation: true
-argument-hint: "[user | project]"
 allowed-tools:
   - Bash(gw preflight --json)
-  - Bash(git rev-parse --show-toplevel)
   - Bash(jq:*)
   - Bash(mktemp)
   - Bash(diff -u:*)
@@ -19,28 +17,28 @@ allowed-tools:
 # Set up gw and this plugin
 
 `gw preflight --json` checks a repository: the forge's CLI, GitHub's squash
-defaults, the project's Claude Code and Codex plugin setup, and the shell
-plugin's release. This skill reports what it finds and writes what a file
-can hold, after asking.
+defaults, whether the user's Claude Code and Codex enable the plugin, and the
+shell plugin's release. This skill reports what it finds and writes the
+permission rules, after asking.
 
 [rules.json](rules.json) holds Claude Code's permission rules;
 [worktrees.rules](worktrees.rules) holds Codex's. Both hold allow rules
 only: the commands [ship-it](../ship-it/rights.md) publishes with. Any deny
-rule comes from the user's own configuration. [project.json](project.json) and
-[config.toml](config.toml) hold the project's plugin setup for Claude Code
-and Codex. A plugin can write none of them itself.
+rule comes from the user's own configuration. A plugin can write neither
+itself.
 
-An allow rule lets every session the file covers run that
+It writes the user's own files only, never a repository's. A project install
+of the plugin keeps its own version and conflicts with the user's.
+
+An allow rule lets every session of that client run that
 command without asking, not just ship-it. Write only the lines the user
 approves in this run, and only after they approve them.
 
 Use the current client's permission files. After step 2, Codex uses step 7;
 Claude Code uses steps 3 to 6. Both continue with step 8.
 
-Below, `RULES`, `PROJECT` and `CONFIG` are the absolute paths of
-`rules.json`, `project.json` and `config.toml` beside this file, and `TOP`
-is what `git rev-parse --show-toplevel` prints. Write each out in every
-command, since nothing carries from one command to the next.
+Below, `RULES` is the absolute path of `rules.json` beside this file. Write it
+out in every command, since nothing carries from one command to the next.
 
 ## 1. Check
 
@@ -55,7 +53,7 @@ refuses at exit 3, report what it said and stop. The `codex` check covers
 plugin configuration; permission rules are checked separately in step 7,
 even when every CLI check is `ok`.
 
-Two fixes are the user's to run, never this skill's:
+These fixes are the user's to run, never this skill's:
 
 - `forge-cli`: print the `gh auth login` or `glab auth login` command in
   `fix` for the user to run with `!`. A shell without the network, such as
@@ -65,6 +63,8 @@ Two fixes are the user's to run, never this skill's:
   user to run with `!`. It changes the repository's settings on GitHub.
   With it, GitHub writes each pull request's title and body as its squash
   commit when `gw merge` merges a stack's lower pull requests in one call.
+- `claude-code` and `codex`: print the commands in `fix`, which install the
+  plugin at user level.
 
 `shell-plugin` reads the variable the fish or zsh plugin exports. This
 session's shell inherits it from the shell that started the client, or has
@@ -73,17 +73,13 @@ shell.
 
 ## 2. Which file
 
-The argument is the scope. With none, ask which one, using the current
-client's rows from this table:
+| client | permission file |
+| --- | --- |
+| Claude Code | `~/.claude/settings.json` |
+| Codex | `${CODEX_HOME:-$HOME/.codex}/rules/worktrees.rules` |
 
-| client | scope | permission file | reaches |
-| --- | --- | --- | --- |
-| Claude Code | `user` | `~/.claude/settings.json` | every project on this machine |
-| Claude Code | `project` | `TOP/.claude/settings.json` | each trusted clone once committed |
-| Codex | `user` | `${CODEX_HOME:-$HOME/.codex}/rules/worktrees.rules` | every project using that Codex home |
-| Codex | `project` | `TOP/.codex/rules/worktrees.rules` | each trusted clone once committed |
-
-Any other argument: say that it takes `user` or `project`, and stop.
+The skill takes no scope. Given `project`, say that it no longer writes a
+repository's files, and stop.
 
 `TARGET` below is the chosen file's absolute path.
 
@@ -101,8 +97,8 @@ every rule, and go to step 8.
 
 ## 4. Ask about the rules
 
-Write the file and every missing line in your reply, then ask: add them, or skip them. Say that the allow lines let any session
-that file covers commit, push, open, edit and merge pull requests, and
+Write the file and every missing line in your reply, then ask: add them, or skip them. Say that the allow lines let any Claude
+Code session commit, push, open, edit and merge pull requests, and
 rerun CI, without asking.
 
 ## 5. Write the rules
@@ -137,7 +133,7 @@ Run step 3 again: the list is empty. Continue with step 8.
 ## 7. Codex permission rules
 
 `MERGER` is the absolute path of [merge_codex_rules.py](merge_codex_rules.py)
-beside this file. `TARGET` is the Codex permission file selected in step 2.
+beside this file. `TARGET` is the Codex permission file named in step 2.
 Prepare a candidate without changing `TARGET`:
 
 ```sh
@@ -170,7 +166,7 @@ added and retired rule, then ask to
 install or skip this candidate. Explain that allow rules permit matching commands outside
 the sandbox without a prompt, subject to other policy restrictions. They
 cover commits, pushes, pull request creation and merging, and CI reruns
-for every session within the selected scope.
+for every session that uses this Codex home.
 
 After approval, create the target's parent directory if needed and copy
 the reviewed candidate:
@@ -187,54 +183,10 @@ copy as installed.
 After a successful copy, run the merger and comparison again: the diff
 must be empty. Validate `TARGET` with the same `codex execpolicy check`
 commands and report their decisions. Tell the user to restart Codex to load
-the rules. Rules in a project apply only after the user trusts it.
+the rules.
 
-## 8. The project's plugin setup
-
-With the `user` scope, skip this step and say that
-`/worktrees:preflight project` writes these files. With `project`, it
-writes them only for a `claude-code` or `codex` check that is not `ok`.
-Ask first: name each file and show the lines from the check's `fix`, then
-ask whether to write them.
-
-For `claude-code`, `SETTINGS` is `TOP/.claude/settings.json`. Merge
-[project.json](project.json) into it the way step 5 merges the rules:
-
-```sh
-mktemp
-jq --slurpfile project PROJECT '$project[0] as $p | . * $p | .extraKnownMarketplaces.mihaibojin.source = $p.extraKnownMarketplaces.mihaibojin.source' SETTINGS > TEMP
-diff -u SETTINGS TEMP
-cp TEMP SETTINGS
-```
-
-`*` merges objects key by key, so every other key keeps its value and the
-`worktrees@mihaibojin` flag takes the value in `project.json`. The
-`mihaibojin` marketplace's `source` is replaced whole, so no field of
-another source survives beside it. For a `SETTINGS` that does not exist, run the
-program after `{} |` with `jq -n`, and `mkdir -p` the directory before the
-copy. When jq cannot read the file, name it and what jq said, and change
-nothing.
-
-For `codex`, `CODEX` is `TOP/.codex/config.toml`. When it does not exist,
-copy [config.toml](config.toml) there:
-
-```sh
-mkdir -p TOP/.codex
-cp CONFIG CODEX
-```
-
-When it exists, print the lines for the user to add: nothing here edits
-TOML in place without risking a table defined twice. Then say that Codex
-reads the file only in a trusted project, and that
-`codex plugin marketplace upgrade mihaibojin` clones the marketplace and
-installs the plugin.
-
-## 9. Report
+## 8. Report
 
 Run `gw preflight --json` again and report each check that changed. Name
-each file this run wrote and the lines it gained. A file under `TOP` is not
-committed: say that it reaches other machines once it is merged through a
-pull request. Never commit it here. Say that Claude Code loads a plugin a
-project enables only once each person has installed it, with
-`claude plugin install worktrees@mihaibojin --scope project`. Repeat the commands from step 1 that
-are still the user's to run.
+the file this run wrote and the lines it gained. Repeat the commands from
+step 1 that are still the user's to run.

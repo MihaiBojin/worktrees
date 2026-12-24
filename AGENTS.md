@@ -265,7 +265,7 @@ assumes a plugin root or a checkout at a known path.
 | `describe-pr` | checks a review's title and body against its diff, and edits them |
 | `prune` | `gw prune --json` and `gw branch status --json`, then the removals approved |
 | `ship-it` | ships branches or numbered reviews through CI and merge, then syncs the head checkout. `--update=merge` selects `gw update` and `gw push --ff-only`. Repositories whose `.releasetools.yaml` sets `release_tag_by: user` use the installed `release:tag` for exact version tags on confirmed merge SHAs. |
-| `preflight` | `gw preflight --json`, then, after asking, installs the current client's permission rules at user or project scope; project scope also writes the plugin setup in `.claude/settings.json` and `.codex/config.toml` |
+| `preflight` | `gw preflight --json`, then, after asking, installs the current client's permission rules in the user's own configuration. It writes no repository file: a project install conflicts with the user's |
 
 `describe-pr` and `ship-it` share `describe-pr/format.md`: the
 review's title and body are the squash commit's subject and body, so one set
@@ -287,7 +287,7 @@ Code, and nothing at all in Codex, so `ship-it/rights.md` lists the rules a
 user adds to their own client configuration, and the skill checks for them
 before it starts. Claude Code's rules live in `preflight/rules.json`;
 Codex's live in `preflight/worktrees.rules`. The preflight skill merges
-rules into the selected client's user or project file. For Codex,
+rules into the current client's user file. For Codex,
 `merge_codex_rules.py` prints a candidate with missing literal rules
 appended, and `codex execpolicy check` validates it before approval and
 copying. Existing rules remain; another run appends nothing. The CLI's
@@ -309,8 +309,6 @@ publication, and a tag failure preserves the review number and merge SHA for ret
 `rights.md` names the limits of prefix rules. A user's Claude Code deny
 rule matches past a leading assignment, so the conflict loop
 continues a rebase with `gw fast-forward --continue`.
-`tests/test_preflight.py` holds `project.json` and `config.toml` to the
-setup `preflight.py` checks for.
 
 The prune skill reads `gw prune --json` and
 `gw branch status --json`, preserving head/sync state and full rows for eligible, empty

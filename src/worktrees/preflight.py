@@ -1,4 +1,4 @@
-"""Whether gw and its agent plugin are set up in this repository.
+"""Whether gw and its agent plugin are set up for this user and repository.
 
 Every check reads; none writes. Each answers with a status and, when the
 status is not `ok`, the fix for a person or the preflight skill to apply.
@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import shlex
+from collections.abc import Callable
 from pathlib import Path
 
 from . import branch_forge, forge, sync
@@ -16,26 +17,8 @@ from . import repo as R
 
 OK, MISSING, WRONG, SKIPPED = "ok", "missing", "wrong", "skipped"
 
-MARKETPLACE = "mihaibojin"
-PLUGIN = f"worktrees@{MARKETPLACE}"
-# The marketplace as Claude Code's `extraKnownMarketplaces` names a GitHub
-# repository, and as `codex plugin marketplace add` writes it.
-CLAUDE_SOURCE = {"source": "github", "repo": "MihaiBojin/agent-plugins"}
-CODEX_SOURCE = "https://github.com/MihaiBojin/agent-plugins.git"
-# plugin/skills/preflight/project.json and config.toml hold the same lines;
-# tests/test_preflight.py holds the three to each other.
-CLAUDE_SETTINGS = {
-    "extraKnownMarketplaces": {MARKETPLACE: {"source": CLAUDE_SOURCE}},
-    "enabledPlugins": {PLUGIN: True},
-}
-CODEX_CONFIG = (
-    f"[marketplaces.{MARKETPLACE}]\n"
-    'source_type = "git"\n'
-    f'source = "{CODEX_SOURCE}"\n'
-    "\n"
-    f'[plugins."{PLUGIN}"]\n'
-    "enabled = true\n"
-)
+MARKETPLACE = "MihaiBojin/agent-plugins"
+PLUGIN = "worktrees@mihaibojin"
 # What `gw merge` needs GitHub to write when it squashes a stack's lower pull
 # requests in one call: each one's reviewed title and body.
 SQUASH = {
@@ -48,14 +31,14 @@ def _check(name: str, status: str, detail: str, fix: str = "") -> dict:
     return {"name": name, "status": status, "detail": detail, "fix": fix or None}
 
 
-def run(top: Path, plugin: tuple[str, bool]) -> list[dict]:
+def run(plugin: tuple[str, bool]) -> list[dict]:
     """Every check, in the order a person fixes them."""
     forge_cli, target = _forge_cli()
     return [
         forge_cli,
         _squash(target, forge_cli["status"]),
-        _claude(top / ".claude" / "settings.json"),
-        _codex(top / ".codex" / "config.toml"),
+        _claude(_home("CLAUDE_CONFIG_DIR", ".claude") / "settings.json"),
+        _codex(_home("CODEX_HOME", ".codex") / "config.toml"),
         _shell(plugin),
     ]
 
@@ -140,100 +123,67 @@ def _squash(target: tuple[str, str, str] | None, signed_in: str) -> dict:
     )
 
 
+def _home(variable: str, name: str) -> Path:
+    """A client's own directory for this user. A project's is never read: an
+    install there keeps its own version and conflicts with the user's."""
+    return Path(os.environ.get(variable) or Path.home() / name)
+
+
 def _claude(path: Path) -> dict:
-    """Whether the project's Claude Code settings declare the marketplace and
-    enable the plugin."""
-    name = "claude-code"
-    fix = f"{path} needs:\n{json.dumps(CLAUDE_SETTINGS, indent=2)}"
+    """Whether the user's Claude Code settings enable the plugin."""
+    return _enabled(
+        "claude-code",
+        path,
+        json.loads,
+        lambda settings: _table(settings, "enabledPlugins").get(PLUGIN),
+        f"claude plugin marketplace add {MARKETPLACE}\nclaude plugin install {PLUGIN}",
+        f"claude plugin enable {PLUGIN}",
+    )
+
+
+def _codex(path: Path) -> dict:
+    """Whether the user's Codex config enables the plugin."""
+    import tomllib
+
+    return _enabled(
+        "codex",
+        path,
+        tomllib.loads,
+        lambda config: _table(_table(config, "plugins"), PLUGIN).get("enabled"),
+        f"codex plugin marketplace add {MARKETPLACE}\ncodex plugin add {PLUGIN}",
+        f'set enabled = true under [plugins."{PLUGIN}"] in {path}',
+    )
+
+
+def _enabled(
+    name: str,
+    path: Path,
+    parse: Callable[[str], object],
+    state: Callable[[dict], object],
+    install: str,
+    enable: str,
+) -> dict:
+    if not path.parent.is_dir():
+        return _check(name, SKIPPED, f"{path.parent} does not exist")
     try:
-        settings = json.loads(path.read_text())
+        config = parse(path.read_text())
     except FileNotFoundError:
-        return _check(name, MISSING, f"{path} does not exist", fix)
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-        return _check(name, WRONG, f"{path} does not parse: {exc}", fix)
-    if not isinstance(settings, dict):
-        return _check(name, WRONG, f"{path} is not a JSON object", fix)
-    known = _table(settings, "extraKnownMarketplaces") or _table(
-        settings, "additionalMarketplaces"
-    )
-    entry = known.get(MARKETPLACE)
-    enabled = _table(settings, "enabledPlugins").get(PLUGIN)
-    if entry is None and enabled is None:
-        return _check(
-            name, MISSING, f"{path} names neither {MARKETPLACE} nor {PLUGIN}", fix
-        )
-    problems = []
-    if entry is None:
-        problems.append(f"declares no {MARKETPLACE} marketplace")
-    elif not _same_repo(entry):
-        problems.append(f"declares {MARKETPLACE} from another source")
-    if enabled is None:
-        problems.append(f"does not enable {PLUGIN}")
-    elif enabled is not True:
-        problems.append(f"sets {PLUGIN} to {json.dumps(enabled)}")
-    if problems:
-        status = WRONG if entry is not None and enabled is not None else MISSING
-        return _check(name, status, f"{path} " + " and ".join(problems), fix)
-    return _check(
-        name,
-        OK,
-        f"{path} enables {PLUGIN}; it loads in a trusted folder once "
-        f"`claude plugin install {PLUGIN}` has installed it",
-    )
+        config = {}
+    except (OSError, ValueError) as exc:
+        return _check(name, WRONG, f"{path} does not parse: {exc}", f"correct {path}")
+    if not isinstance(config, dict):
+        return _check(name, WRONG, f"{path} is not an object", f"correct {path}")
+    found = state(config)
+    if found is None:
+        return _check(name, MISSING, f"{path} does not enable {PLUGIN}", install)
+    if found is not True:
+        return _check(name, WRONG, f"{path} disables {PLUGIN}", enable)
+    return _check(name, OK, f"{path} enables {PLUGIN}")
 
 
 def _table(settings: dict, key: str) -> dict:
     value = settings.get(key)
     return value if isinstance(value, dict) else {}
-
-
-def _same_repo(entry: object) -> bool:
-    source = entry.get("source") if isinstance(entry, dict) else None
-    return (
-        isinstance(source, dict)
-        and source.get("source") == CLAUDE_SOURCE["source"]
-        and str(source.get("repo", "")).lower() == CLAUDE_SOURCE["repo"].lower()
-    )
-
-
-def _codex(path: Path) -> dict:
-    """Whether the project's Codex config declares the marketplace and
-    enables the plugin."""
-    import tomllib
-
-    name = "codex"
-    fix = f"{path} needs:\n{CODEX_CONFIG}".rstrip("\n")
-    upgrade = f"codex plugin marketplace upgrade {MARKETPLACE}"
-    try:
-        with path.open("rb") as stream:
-            config = tomllib.load(stream)
-    except FileNotFoundError:
-        return _check(name, MISSING, f"{path} does not exist", fix)
-    except (OSError, tomllib.TOMLDecodeError) as exc:
-        return _check(name, WRONG, f"{path} does not parse: {exc}", fix)
-    entry = _table(_table(config, "marketplaces"), MARKETPLACE) or None
-    plugin = _table(_table(config, "plugins"), PLUGIN) or None
-    if entry is None and plugin is None:
-        return _check(
-            name, MISSING, f"{path} names neither {MARKETPLACE} nor {PLUGIN}", fix
-        )
-    problems = []
-    if entry is None:
-        problems.append(f"declares no {MARKETPLACE} marketplace")
-    elif entry.get("source_type") != "git" or entry.get("source") != CODEX_SOURCE:
-        problems.append(f"declares {MARKETPLACE} from another source")
-    if plugin is None:
-        problems.append(f"does not enable {PLUGIN}")
-    elif plugin.get("enabled") is not True:
-        problems.append(f"does not set {PLUGIN} enabled = true")
-    if problems:
-        status = WRONG if entry is not None and plugin is not None else MISSING
-        return _check(name, status, f"{path} " + " and ".join(problems), fix)
-    return _check(
-        name,
-        OK,
-        f"{path} enables {PLUGIN}; in a trusted project, {upgrade} installs it",
-    )
 
 
 def _shell(plugin: tuple[str, bool]) -> dict:

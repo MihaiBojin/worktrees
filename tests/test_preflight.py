@@ -7,8 +7,6 @@ The forge is the stand-in from conftest: `WT_AUTH_CODE` answers
 from __future__ import annotations
 
 import json
-import tomllib
-from pathlib import Path
 
 import pytest
 from test_branches import cli
@@ -16,8 +14,6 @@ from test_sync import origin
 
 from worktrees import __version__, preflight
 
-ROOT = Path(__file__).resolve().parents[1]
-SKILL = ROOT / "plugin" / "skills" / "preflight"
 REPO = "repos/owner/repo"
 SQUASHED = {
     "allow_squash_merge": True,
@@ -27,16 +23,18 @@ SQUASHED = {
 NAMES = ["forge-cli", "squash-defaults", "claude-code", "codex", "shell-plugin"]
 
 
+CLAUDE = {"enabledPlugins": {"worktrees@mihaibojin": True}}
+CODEX = '[plugins."worktrees@mihaibojin"]\nenabled = true\n'
+
+
 def _set_up(world) -> None:
-    """Every file the project needs, as the skill writes them."""
-    (world.repo / ".claude").mkdir(exist_ok=True)
-    (world.repo / ".claude" / "settings.json").write_text(
-        (SKILL / "project.json").read_text()
-    )
-    (world.repo / ".codex").mkdir(exist_ok=True)
-    (world.repo / ".codex" / "config.toml").write_text(
-        (SKILL / "config.toml").read_text()
-    )
+    """The user's own settings, with the plugin enabled in both clients."""
+    for path, text in (
+        (".claude/settings.json", json.dumps(CLAUDE)),
+        (".codex/config.toml", CODEX),
+    ):
+        (world.root / path).parent.mkdir(exist_ok=True)
+        (world.root / path).write_text(text)
 
 
 def _env(network, **extra: str) -> dict[str, str]:
@@ -184,78 +182,74 @@ def test_no_forge_skips_both_forge_checks(world, network, remote) -> None:
     assert not network.network_calls()
 
 
-CLAUDE = json.loads((SKILL / "project.json").read_text())
-
-
 @pytest.mark.parametrize(
-    ("settings", "status"),
+    ("settings", "status", "fix"),
     [
-        (None, "missing"),
-        ("{", "wrong"),
-        ([], "wrong"),
-        ({"permissions": {"allow": []}}, "missing"),
-        ({"enabledPlugins": CLAUDE["enabledPlugins"]}, "missing"),
-        ({"extraKnownMarketplaces": CLAUDE["extraKnownMarketplaces"]}, "missing"),
-        ({**CLAUDE, "enabledPlugins": {"worktrees@mihaibojin": False}}, "wrong"),
+        (None, "missing", "claude plugin marketplace add MihaiBojin/agent-plugins"),
+        ("{", "wrong", "correct "),
+        ("[]", "wrong", "correct "),
+        ('{"model": "x"}', "missing", "claude plugin marketplace add"),
         (
-            {
-                **CLAUDE,
-                "extraKnownMarketplaces": {
-                    "mihaibojin": {"source": {"source": "github", "repo": "x/y"}}
-                },
-            },
+            '{"enabledPlugins": {"worktrees@mihaibojin": false}}',
             "wrong",
+            "claude plugin enable worktrees@mihaibojin",
         ),
-        (
-            {
-                "additionalMarketplaces": CLAUDE["extraKnownMarketplaces"],
-                "enabledPlugins": CLAUDE["enabledPlugins"],
-            },
-            "ok",
-        ),
-        ({"model": "x", **CLAUDE}, "ok"),
     ],
 )
-def test_claude_code_settings(world, network, settings, status) -> None:
+def test_claude_code_settings(world, network, settings, status, fix) -> None:
     _set_up(world)
-    path = world.repo / ".claude" / "settings.json"
-    if settings is None:
-        path.unlink()
-    else:
-        path.write_text(settings if isinstance(settings, str) else json.dumps(settings))
-    check = _run(world, _env(network), 0 if status == "ok" else 1)["claude-code"]
+    path = world.root / ".claude" / "settings.json"
+    path.unlink()
+    if settings is not None:
+        path.write_text(settings)
+    check = _run(world, _env(network), 1)["claude-code"]
     assert check["status"] == status
-    if status != "ok":
-        assert check["fix"] == f"{path} needs:\n{json.dumps(CLAUDE, indent=2)}"
-
-
-CODEX = (SKILL / "config.toml").read_text()
+    assert check["fix"].startswith(fix)
 
 
 @pytest.mark.parametrize(
-    ("config", "status"),
+    ("config", "status", "fix"),
     [
-        (None, "missing"),
-        ("[marketplaces", "wrong"),
-        ('model = "x"\n', "missing"),
-        (CODEX.split("\n\n")[0], "missing"),
-        (CODEX.split("\n\n")[1], "missing"),
-        (CODEX.replace("enabled = true", "enabled = false"), "wrong"),
-        (CODEX.replace("MihaiBojin/agent-plugins", "x/y"), "wrong"),
-        ('model = "x"\n\n' + CODEX, "ok"),
+        (None, "missing", "codex plugin marketplace add MihaiBojin/agent-plugins"),
+        ("[plugins", "wrong", "correct "),
+        ('model = "x"\n', "missing", "codex plugin marketplace add"),
+        (CODEX.replace("true", "false"), "wrong", "set enabled = true under"),
     ],
 )
-def test_codex_config(world, network, config, status) -> None:
+def test_codex_config(world, network, config, status, fix) -> None:
     _set_up(world)
-    path = world.repo / ".codex" / "config.toml"
-    if config is None:
-        path.unlink()
-    else:
+    path = world.root / ".codex" / "config.toml"
+    path.unlink()
+    if config is not None:
         path.write_text(config)
-    check = _run(world, _env(network), 0 if status == "ok" else 1)["codex"]
+    check = _run(world, _env(network), 1)["codex"]
     assert check["status"] == status
-    if status != "ok":
-        assert check["fix"] == f"{path} needs:\n{CODEX}".rstrip("\n")
+    assert check["fix"].startswith(fix)
+
+
+def test_a_client_nobody_uses_here_is_skipped(world, network) -> None:
+    checks = _run(world, _env(network), 0)
+    assert checks["claude-code"]["status"] == checks["codex"]["status"] == "skipped"
+
+
+def test_the_clients_directories_can_be_elsewhere(world, network) -> None:
+    _set_up(world)
+    (world.root / ".claude").rename(world.root / "c")
+    (world.root / ".codex").rename(world.root / "x")
+    env = _env(
+        network,
+        CLAUDE_CONFIG_DIR=str(world.root / "c"),
+        CODEX_HOME=str(world.root / "x"),
+    )
+    checks = _run(world, env, 0)
+    assert checks["claude-code"]["status"] == checks["codex"]["status"] == "ok"
+
+
+def test_a_project_declaration_does_not_count(world, network) -> None:
+    (world.root / ".claude").mkdir()
+    (world.repo / ".claude").mkdir()
+    (world.repo / ".claude" / "settings.json").write_text(json.dumps(CLAUDE))
+    assert _run(world, _env(network), 1)["claude-code"]["status"] == "missing"
 
 
 @pytest.mark.parametrize(
@@ -292,19 +286,3 @@ def test_outside_a_repository_it_refuses(world, network, tmp_path) -> None:
     )
     assert proc.returncode == 3, proc.stderr
     assert "run it inside one" in proc.stderr
-
-
-def test_the_skill_writes_what_the_command_checks() -> None:
-    """Three copies of one setup: the CLI's, and the two files the skill
-    copies from."""
-    assert CLAUDE == preflight.CLAUDE_SETTINGS
-    assert CODEX == preflight.CODEX_CONFIG
-    assert tomllib.loads(CODEX) == {
-        "marketplaces": {
-            "mihaibojin": {
-                "source_type": "git",
-                "source": preflight.CODEX_SOURCE,
-            }
-        },
-        "plugins": {"worktrees@mihaibojin": {"enabled": True}},
-    }
