@@ -124,6 +124,17 @@ __worktrees_ci-checks() {
         '(-h --help)'{-h,--help}'[show the help and exit]'
 }
 
+__worktrees_ci-retry() {
+    _arguments -s \
+        '--commit[watch one workflow on this commit]:sha:' \
+        '--workflow[the workflow file name]:file:' \
+        '--wait[keep going until somebody is needed]' \
+        '--list[print what is being watched]' \
+        '--json[the answer as data]' \
+        '(-v --verbose)'{-v,--verbose}'[print every forge command]' \
+        '(-h --help)'{-h,--help}'[show the help and exit]'
+}
+
 __worktrees_merge() {
     _arguments -s \
         '--match-head-commit[the head commit whose CI passed]:sha:' \
@@ -230,6 +241,7 @@ _gw() {
                 update) __worktrees_update ;;
                 push) __worktrees_push ;;
                 ci-checks|ci) __worktrees_ci-checks ;;
+                ci-retry) __worktrees_ci-retry ;;
                 merge) __worktrees_merge ;;
                 stack-link) __worktrees_stack-link ;;
                 preflight) __worktrees_preflight ;;

@@ -125,6 +125,10 @@ running, so an agent waiting on CI reads one result rather than one per
 poll. For a failing check the skill reads only the failing part of that
 job's log.
 
+`gw ci-retry NUMBER --wait --json` reruns GitHub jobs that no runner picked
+up, 15 minutes to 4 hours apart, for up to 24 hours. `ship-it` runs it in the
+background and merges when the checks pass. A failing test is never rerun.
+
 ## Pull request descriptions
 
 The title and body become the squash commit, so [one format](skills/describe-pr/format.md)

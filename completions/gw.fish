@@ -92,6 +92,14 @@ complete -c gw -n '__worktrees_on ci-checks ci' -l wait -d 'read again until no 
 complete -c gw -n '__worktrees_on ci-checks ci' -s v -l verbose -d 'print every forge command'
 complete -c gw -n '__worktrees_on ci-checks ci' -s h -l help -d 'show the help and exit'
 
+complete -c gw -n '__worktrees_on ci-retry' -l commit -x -d 'watch one workflow on this commit'
+complete -c gw -n '__worktrees_on ci-retry' -l workflow -x -d 'the workflow file name'
+complete -c gw -n '__worktrees_on ci-retry' -l wait -d 'keep going until somebody is needed'
+complete -c gw -n '__worktrees_on ci-retry' -l list -d 'print what is being watched'
+complete -c gw -n '__worktrees_on ci-retry' -l json -d 'the answer as data'
+complete -c gw -n '__worktrees_on ci-retry' -s v -l verbose -d 'print every forge command'
+complete -c gw -n '__worktrees_on ci-retry' -s h -l help -d 'show the help and exit'
+
 complete -c gw -n '__worktrees_on merge' -l match-head-commit -x -d 'the head commit whose CI passed'
 complete -c gw -n '__worktrees_on merge' -l subject -x -d 'the merge commit subject'
 complete -c gw -n '__worktrees_on merge' -l body-file -r -d 'read the merge commit body from FILE'

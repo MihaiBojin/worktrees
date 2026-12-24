@@ -19,6 +19,7 @@ output streams. [The README](../README.md) covers installation and a tour.
 | `gw update` | | [update](commands/update.md) |
 | `gw push` | `gwpu` | [push](commands/push.md) |
 | `gw ci-checks`, `gw ci` | | [ci-checks](commands/ci-checks.md) |
+| `gw ci-retry` | | [ci-retry](commands/ci-retry.md) |
 | `gw merge` | | [merge](commands/merge.md) |
 | `gw stack-link` | | [stack-link](commands/stack-link.md) |
 | `gw preflight` | | [preflight](commands/preflight.md) |
@@ -615,7 +616,7 @@ hold whatever `WORKTREES_SYNC_TTL` says, so a longer TTL lets the age
 warning print before the next sync is due.
 
 Every command except `gw sync`, `gw version`, `gw list`, `gw fast-forward`,
-`gw push`, `gw update`, `gw ci-checks`, `gw merge`, `gw stack-link`, `gw preflight`, help and completion runs sync first when one is due: the default remote's
+`gw push`, `gw update`, `gw ci-checks`, `gw ci-retry`, `gw merge`, `gw stack-link`, `gw preflight`, help and completion runs sync first when one is due: the default remote's
 refs time is null, or at least `WORKTREES_SYNC_TTL` seconds old. The TTL is 300 when the variable is unset or
 empty, takes whole seconds with `0` meaning every command, and anything else
 is a usage error at exit 2. The forge time is not read. Without a default
@@ -699,6 +700,7 @@ verbose fails before mutation. The commands accept these output flags:
 | `gw branch status` | yes | no |
 | `gw list`, `gw select-main` | no | no |
 | `gw ci-checks` | no | yes |
+| `gw ci-retry` | no | yes |
 | `gw merge` | no | yes |
 | `gw stack-link` | no | yes |
 | `gw preflight` | no | yes |

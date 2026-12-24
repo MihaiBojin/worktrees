@@ -39,6 +39,11 @@ prefix_rule(
     justification="ship-it links a stacked pull request into a native stack",
 )
 prefix_rule(
+    pattern=["gw", "ci-retry"],
+    decision="allow",
+    justification="ship-it reruns the jobs that no runner picked up",
+)
+prefix_rule(
     pattern=["gw", "merge"],
     decision="allow",
     justification="ship-it merges checked GitHub pull requests, a stack or several in one call",

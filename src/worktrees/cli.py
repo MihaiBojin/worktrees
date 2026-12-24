@@ -1178,6 +1178,84 @@ def _add_ci_flags(p: argparse.ArgumentParser) -> None:
     )
 
 
+def _add_ci_retry_flags(p: argparse.ArgumentParser) -> None:
+    p.add_argument(
+        "number",
+        nargs="?",
+        type=_review_number,
+        metavar="NUMBER",
+        help="the pull request to watch",
+    )
+    p.add_argument(
+        "--commit",
+        type=_head_sha,
+        metavar="SHA",
+        help="watch one workflow on a commit instead; needs --workflow",
+    )
+    p.add_argument(
+        "--workflow",
+        default="",
+        metavar="FILE",
+        help="the workflow's file name, such as tests.yml",
+    )
+    p.add_argument(
+        "--wait",
+        action="store_true",
+        help="keep going until the checks pass, one fails, or 24 hours pass "
+        "without a runner",
+    )
+    p.add_argument(
+        "--list",
+        action="store_true",
+        help="print what is being watched, in every repository, and exit",
+    )
+    p.add_argument("--json", action="store_true", help="the answer as data")
+    p.add_argument(
+        "-v", "--verbose", action="store_true", help="print every forge command"
+    )
+
+
+def run_ci_retry(args: argparse.Namespace) -> int:
+    from . import ci_retry, sync
+    from .git import options
+
+    if args.list:
+        if args.number is not None or args.commit or args.workflow or args.wait:
+            raise _Stop("gw ci-retry --list takes no other argument than --json", 2)
+        watched = ci_retry.load()
+        if args.json:
+            print(_json({"watched": watched}))
+        else:
+            for name, entry in sorted(watched.items()):
+                due = f", next {entry['next']}" if entry.get("next") else ""
+                print(f"{name}: {entry.get('state')}{due}, in {entry.get('path')}")
+        return 0
+    if (args.number is None) == (args.commit is None):
+        raise _Stop("gw ci-retry takes a pull request number or --commit SHA", 2)
+    if args.commit and not args.workflow:
+        raise _Stop("gw ci-retry --commit needs --workflow FILE", 2)
+    if sync.offline():
+        raise Refused(f"gw ci-retry uses the forge, and {sync.OFFLINE} is set")
+    options.verbose = args.verbose
+
+    def reader() -> dict:
+        return ci_retry.step(args.number, args.commit or "", args.workflow)
+
+    result = ci_retry.wait(reader) if args.wait else reader()
+    if args.json:
+        print(_json(result))
+        return 0
+    target = f"#{args.number}" if args.number is not None else args.commit[:7]
+    due = f", next {result['next']}" if result["next"] else ""
+    print(f"{target} at {result['sha'][:7]}: {result['state']}{due}")
+    for run in result["reran"]:
+        print(f"reran {run}")
+    for job in result["jobs"]:
+        why = "no runner" if job["noRunner"] else job["conclusion"]
+        print(f"{job['name']}: {why} {job['link']}")
+    return 0
+
+
 def _head_sha(text: str) -> str:
     from .ci import _SHA
 
@@ -2412,6 +2490,16 @@ _COMMANDS: dict[str, _Command] = {
         usage="[NUMBER]",
         aliases=("ci",),
     ),
+    "ci-retry": _Command(
+        run_ci_retry,
+        _add_ci_retry_flags,
+        "rerun GitHub jobs that got no runner",
+        "Read the GitHub Actions runs of one pull request, or of one workflow "
+        "on a commit, and rerun the jobs GitHub cancelled because no runner "
+        "picked them up, 15 minutes to 4 hours apart, for up to 24 hours. Any "
+        "other failure is reported and never rerun.",
+        usage="[NUMBER]",
+    ),
     "merge": _Command(
         run_merge,
         _add_merge_flags,
@@ -2658,7 +2746,7 @@ def _dispatch(p: argparse.ArgumentParser, argv: list[str]) -> int:
         if run is run_prune and args.only and args.yes:
             raise _Stop("--only cannot be combined with --yes", 2)
         # Forge commands read live evidence and do not sync local refs first.
-        live = (run_ci, run_merge, run_stack_link, run_preflight)
+        live = (run_ci, run_ci_retry, run_merge, run_stack_link, run_preflight)
         if (
             run not in (run_version, run_sync, *live)
             and not getattr(args, "explain", False)

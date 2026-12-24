@@ -18,6 +18,16 @@ not in here, whatever it cost to build.
 A release closes with a `### Choices` section when a decision in it is worth
 the reader's time: what was chosen, and what the alternative failed to do.
 
+## 0.21.0 - 2026-12-24
+
+### Added
+
+`gw ci-retry NUMBER` reruns the GitHub Actions jobs of a pull request that GitHub cancelled because no runner picked them up. Reruns wait 15 minutes, then up to 4 hours, and stop after 24 hours. `--wait` returns when somebody is needed. `--commit SHA --workflow FILE` watches one workflow on a commit, and `--list` prints what is being watched in every repository. A job that ran a step is never rerun.
+
+### Changed
+
+`/worktrees:ship-it` runs `gw ci-retry` in the background when GitHub has no runner, and merges once the checks pass. It no longer reruns a flaky test. Its permission rules gain `gw ci-retry`: run `/worktrees:preflight user` to add the rule.
+
 ## 0.20.3 - 2026-12-24
 
 ### Changed

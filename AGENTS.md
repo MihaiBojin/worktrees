@@ -565,7 +565,7 @@ when eight threads are asking at once.
 `gw sync` fetches every remote with `--prune --tags --no-prune-tags`, the
 default first, updates the default remote's HEAD and queries the forge for
 every local branch tip on eight threads. Every other command but
-`gw version`, `gw list`, `gw ci-checks`, `gw merge`, `gw stack-link`,
+`gw version`, `gw list`, `gw ci-checks`, `gw ci-retry`, `gw merge`, `gw stack-link`,
 `gw preflight`, `gw fast-forward`, `gw update`, `gw push`, help and completion runs the
 same `sync.run` first when
 `sync.due` says so: the default remote's refs time is null or at least
@@ -608,6 +608,12 @@ writes. [Merge](docs/commands/merge.md) describes the result and refusals.
 `gw ci-checks` reads one review and its checks from the forge each time it
 runs and writes nothing, the sync cache included. It never syncs first: its
 answer comes from the forge, not from local evidence.
+
+`gw ci-retry` reruns a GitHub Actions job only when it ran no step and its
+annotation says no runner acquired it. A job that needs it is rerun with it.
+Any other failure is returned to the caller, never rerun. It writes the user's `ci-retry.json`, a list for the next
+agent that wakes up, and reads the forge again before each rerun. The release
+plugin calls it for a merge commit's checks.
 
 Sync refuses, before fetching, any remote whose refspec writes outside its own
 `refs/remotes/<name>/`, since a mirror refspec with `--prune` deletes local
