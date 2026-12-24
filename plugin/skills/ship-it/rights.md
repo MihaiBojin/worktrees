@@ -35,13 +35,13 @@ Aborting an update requires the user to authorize that action separately.
 
 A review that changes a project version on the release branch under
 `release_tag_by: user` also needs permission
-to run the installed release helper's `publish --commit` command. Read
-the installed `release:tag` skill to locate its helper. Run
-`node 'HELPER' permissions codex` or `node 'HELPER' permissions claude`
-with its absolute path to see the literal publisher rule. In Codex,
-validate the exact command against the active rules with
-`codex execpolicy check`. In Claude Code, check the literal publisher
-permission against the active allow and deny rules. Confirm that client,
+to run `release-tag publish`, the command release plugin 0.21.0 and later
+ship. Read the installed `release:tag` skill for how the client finds it.
+`release-tag permissions codex` or `release-tag permissions claude` prints
+the rule, which names no plugin version. In Codex, validate the exact
+command against the active rules with
+`codex execpolicy check --resolve-host-executables`. In Claude Code, check
+the rule against the active allow and deny rules. Confirm that client,
 user and repository policy permit signing and publishing these exact
 tags. An allowed wrapper cannot override a prohibition on tag publication.
 
@@ -51,11 +51,12 @@ The helper's `impact` reports it as `approved`, and `publish` refuses without
 it. `release_tag_by: user` comes from the repository and is not that approval.
 
 A missing permission or approval blocks an opted-in release merge. The user can invoke
-`release:preflight` explicitly to review the installed helper's scoped rule
+`release:preflight` explicitly to review the rule for `release-tag`
 and approve installation. Ship-it never edits permissions or adds a general
 Node or Git push allowance itself. Its release flow uses the checked publisher
 even when the user has permission to push directly.
-Recheck the literal path after a release plugin update.
+An older release plugin has no `release-tag`. Its helper prints a rule for
+one version's path, so recheck that path after each update.
 
 ## Claude Code
 

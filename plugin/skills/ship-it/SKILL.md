@@ -651,10 +651,10 @@ need no permission or tag write. Under `--hold-merge`, skip publication.
 
 Invoke the installed `release:tag` with `publish` and one `--commit` per
 confirmed `user` SHA on that release branch, in merge order, including
-completed members of a partial batch. The helper drops unchanged versions. It runs the following command with those exact SHAs:
+completed members of a partial batch. The helper drops unchanged versions. It runs the following command with those exact SHAs, or `node 'HELPER' publish` with the same arguments before release plugin 0.21.0:
 
 ```sh
-node 'HELPER' publish --commit 'MERGE_SHA_1' --commit 'MERGE_SHA_2' --repository 'REPOSITORY_URL'
+release-tag publish --commit 'MERGE_SHA_1' --commit 'MERGE_SHA_2' --repository 'REPOSITORY_URL'
 ```
 
 Group receipts by target repository. Pass the recorded target URL as `--repository`. For one receipt pass one commit pair. With none, finish the review outcomes.

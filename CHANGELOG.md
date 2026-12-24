@@ -18,6 +18,12 @@ not in here, whatever it cost to build.
 A release closes with a `### Choices` section when a decision in it is worth
 the reader's time: what was chosen, and what the alternative failed to do.
 
+## Unreleased
+
+### Changed
+
+`/worktrees:ship-it` publishes tags with `release-tag publish`, the command release plugin 0.21.0 ships. One permission rule covers it across plugin upgrades. With an older release plugin it still runs the helper by path.
+
 ## 0.20.2 - 2026-12-23
 
 ### Changed
