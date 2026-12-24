@@ -1161,6 +1161,8 @@ def test_ship_it_keeps_earlier_receipts_in_a_partial_batch(status) -> None:
 def test_worktrees_grants_no_release_publisher() -> None:
     allow = json.loads(RULES.read_text())["permissions"]["allow"]
     for command in (
+        "release-tag publish --commit " + "a" * 40,
+        "release-tag v1.0.0 --commit " + "a" * 40,
         "node /installed/release/bin/agent-tags.mjs publish --commit " + "a" * 40,
         "node /project/agent-tags.mjs publish --commit " + "a" * 40,
         "gh workflow run publish.yml",
