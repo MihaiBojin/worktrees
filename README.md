@@ -74,8 +74,8 @@ Run `gw --help`. With matching command and shell releases, its output
 includes:
 
 ```console
-worktrees 0.20.3: git worktree commands that refuse to lose work
-The shell plugin here is 0.20.3, the same release as these commands.
+worktrees 0.21.0: git worktree commands that refuse to lose work
+The shell plugin here is 0.21.0, the same release as these commands.
 ```
 
 Upgrade the commands and the shell plugin together. For development from a
@@ -132,6 +132,7 @@ describes its flags. The guides cover these tasks:
 | [`gw update`](docs/commands/update.md) | Merge the fetched review target into a clean branch |
 | [`gw push [--tag NAME]`](docs/commands/push.md) | Push a checked branch or publish one existing tag |
 | [`gw ci-checks [NUMBER]`](docs/commands/ci-checks.md) | Read or wait for checks on a GitHub pull request or GitLab merge request |
+| [`gw ci-retry NUMBER`](docs/commands/ci-retry.md) | Rerun GitHub Actions jobs that no runner picked up, and wait for the answer |
 | [`gw merge NUMBER...`](docs/commands/merge.md) | Squash checked GitHub pull requests, including native stacks |
 | [`gw stack-link NUMBER NUMBER ...`](docs/commands/stack-link.md) | Link GitHub pull requests into a native stack |
 | [`gw preflight`](docs/commands/preflight.md) | Check repository and plugin setup |

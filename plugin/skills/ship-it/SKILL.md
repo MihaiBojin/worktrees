@@ -18,6 +18,7 @@ allowed-tools:
   - Bash(gw update --json)
   - Bash(gw update --continue --json)
   - Bash(gw ci-checks:*)
+  - Bash(gw ci-retry:*)
   - Bash(jq:*)
   - Bash(mktemp:*)
   - Bash(cat:*)
@@ -348,7 +349,43 @@ gw ci-checks NUMBER --wait --json
 `passed` goes to step 8, and so does an empty `checks` list once the wait
 returns: a review with no CI ships on the request to ship it. `blocked`, or
 an `unknown` with checks in it, is a blocker: a manual job is for a person
-to decide. `failed` is fixed, below.
+to decide. `failed` is below.
+
+### When GitHub has no runner
+
+GitHub cancels a job that waits about 15 minutes for a runner. On a GitHub
+review that is `failed`, run this before reading any log:
+
+```sh
+gw ci-retry NUMBER --json
+```
+
+`jobs` names each job that did not pass, and `noRunner` says whether a runner
+ever took it. Act on `state`:
+
+| state | action |
+| --- | --- |
+| `failed` | a job ran and did not pass: [fix it](#fixing-a-failure) |
+| `running`, `waiting` | run the command below in the background, and go on with the next review meanwhile |
+| `passed`, `no-runs` | read `gw ci-checks NUMBER --json` again |
+| `gave-up` | 24 hours passed without a runner: a blocker, so tell the user |
+| `merged`, `closed` | that review's run ends |
+
+```sh
+gw ci-retry NUMBER --wait --json
+```
+
+It reruns those jobs 15 minutes after the first attempt, then up to 4 hours
+apart, and returns when the state is none of `running` and `waiting`. In a
+host that cannot run it in the background, end the turn with a wakeup at
+`next` and run the command without `--wait` then. Exit 3 means GitHub could
+not be read or refused the rerun: report its message. Never rerun one of these jobs by hand: a rerun can
+cancel another run in the same concurrency group, which `gw ci-retry` checks.
+
+The session can end first. `gw ci-retry --list --json` prints what was
+watched, in every repository, with the `path` of its checkout. Resume a
+review there by shipping its number. The list is a cache, so read the review
+again before acting on it.
 
 ### Fixing a failure
 
@@ -365,7 +402,8 @@ the cause before changing anything:
 | --- | --- |
 | the code or a test is wrong | fix it, run that test and the repository's checks |
 | formatting or generated files | run the repository's formatter or generator, read its diff |
-| a runner outage, a timeout, a flaky test shown to pass on retry | `gh run rerun RUN --failed` or `glab ci retry JOB`, once |
+| GitHub had no runner for the job | [`gw ci-retry`](#when-github-has-no-runner) |
+| the runner was lost or the job timed out | `gh run rerun RUN --failed` or `glab ci retry JOB`, once |
 | the base moved and the branch is out of date | `gw sync`, then steps 3 and 4 again, in the branch's worktree |
 
 Never make a check pass by skipping, deleting or loosening it, and never
