@@ -225,25 +225,20 @@ the notes are reviewed in the same pull request as the version bump. Both
 commands come from the `release` plugin in the release-tools marketplace:
 
 ```console
-claude plugin marketplace add releasetools/agent-plugins --scope project
-claude plugin install release@release-tools --scope project
+claude plugin marketplace add releasetools/agent-plugins
+claude plugin install release@release-tools
 ```
 
-`--scope project` declares it in this repository rather than in your own
-configuration, so the next person to release is offered the same plugin.
-`rt` has to be v0.4.0 or newer, which is where `version::bump` arrived.
-
-`.codex/config.toml` declares the same marketplace and plugins for Codex,
-which reads it once you trust the folder. Codex does not fetch a marketplace
-it finds there, so run this once:
+In Codex:
 
 ```console
-codex plugin marketplace upgrade release-tools
+codex plugin marketplace add releasetools/agent-plugins
+codex plugin add release@release-tools
 ```
 
-It clones the marketplace and installs both plugins. Until then, every
-`codex plugin` command in this repository fails with `marketplace root does
-not contain a supported manifest`.
+Install it at user level. This repository declares no plugin of its own: a
+project install keeps its own version and conflicts with the user's.
+`rt` has to be v0.4.0 or newer, which is where `version::bump` arrived.
 
 `publish.yml` reads that changelog section back out for the GitHub release,
 and `build` refuses a tag whose version has no section, before anything is
