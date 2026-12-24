@@ -610,8 +610,8 @@ runs and writes nothing, the sync cache included. It never syncs first: its
 answer comes from the forge, not from local evidence.
 
 `gw ci-retry` reruns a GitHub Actions job only when it ran no step and its
-annotation says no runner acquired it. Any other failure is returned to the
-caller, never rerun. It writes the user's `ci-retry.json`, a list for the next
+annotation says no runner acquired it. A job that needs it is rerun with it.
+Any other failure is returned to the caller, never rerun. It writes the user's `ci-retry.json`, a list for the next
 agent that wakes up, and reads the forge again before each rerun. The release
 plugin calls it for a merge commit's checks.
 

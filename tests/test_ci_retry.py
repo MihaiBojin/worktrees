@@ -50,6 +50,8 @@ def lost_job(id=31) -> dict:
         "conclusion": "cancelled",
         "runner_id": 0,
         "steps": [],
+        "created_at": "2026-12-24T16:43:55Z",
+        "completed_at": "2026-12-24T16:59:22Z",
         "html_url": "https://github.com/owner/repo/actions/runs/12/job/31",
     }
 
@@ -126,6 +128,19 @@ def test_a_failing_test_is_never_rerun(world, github, jobs):
     result = retry(world, github)
     assert (result["state"], posts(github)) == ("failed", [])
     assert "unit" in [job["name"] for job in result["jobs"]]
+
+
+def test_a_summary_job_that_failed_with_the_lost_one_is_rerun(world, github):
+    """`validated` needs every other job, so it fails whenever one is lost."""
+    summary = {**failed_job(), "name": "validated"}
+    summary["created_at"] = summary["completed_at"]
+    github.answer(routes(a_run(ended=16), jobs=[lost_job(), summary]))
+    result = retry(world, github)
+    assert result["reran"] == [12]
+    assert [job["dependent"] for job in result["jobs"]] == [False, True]
+
+    github.answer(routes(a_run(ended=16), jobs=[summary]))
+    assert retry(world, github)["state"] == "failed"
 
 
 def test_a_job_cancelled_for_another_reason_is_not_rerun(world, github):

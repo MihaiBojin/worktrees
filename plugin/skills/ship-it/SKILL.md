@@ -361,7 +361,8 @@ gw ci-retry NUMBER --json
 ```
 
 `jobs` names each job that did not pass, and `noRunner` says whether a runner
-ever took it. Act on `state`:
+ever took it. `dependent` marks a job that failed only because it needs one of
+those. Act on `state`:
 
 | state | action |
 | --- | --- |

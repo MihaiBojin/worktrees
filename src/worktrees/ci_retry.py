@@ -96,13 +96,8 @@ def _no_runner(repository: str, job: dict) -> bool:
 
 
 def _unsuccessful(repository: str, run: dict) -> list[dict]:
-    jobs = [
-        {
-            "name": str(job.get("name")),
-            "conclusion": str(job.get("conclusion")),
-            "noRunner": _no_runner(repository, job),
-            "link": str(job.get("html_url") or run.get("html_url") or ""),
-        }
+    bad = [
+        job
         for job in _rows(
             repository,
             f"actions/runs/{run['id']}/jobs?filter=latest&per_page=100",
@@ -110,12 +105,35 @@ def _unsuccessful(repository: str, run: dict) -> list[dict]:
         )
         if job.get("conclusion") not in _OK
     ]
+    lost = {job["id"] for job in bad if _no_runner(repository, job)}
+    # GitHub creates a job that needs others once those have ended, and every
+    # other job when the run starts. So a job created after a lost one ended
+    # was waiting for jobs, as a summary job does, and failed with them.
+    # shortcut: it may have needed only other jobs. Read `needs` from the
+    # workflow file if a real failure is ever rerun for this.
+    ended = min(
+        (_seconds(job.get("completed_at")) for job in bad if job["id"] in lost),
+        default=float("inf"),
+    )
+    jobs = [
+        {
+            "name": str(job.get("name")),
+            "conclusion": str(job.get("conclusion")),
+            "noRunner": job["id"] in lost,
+            "dependent": job["id"] not in lost
+            and ended < float("inf")
+            and _seconds(job.get("created_at")) >= ended,
+            "link": str(job.get("html_url") or run.get("html_url") or ""),
+        }
+        for job in bad
+    ]
     # A run can end badly with no job to show for it, as an invalid workflow does.
     return jobs or [
         {
             "name": str(run.get("name")),
             "conclusion": str(run.get("conclusion")),
             "noRunner": False,
+            "dependent": False,
             "link": str(run.get("html_url") or ""),
         }
     ]
@@ -207,7 +225,7 @@ def _decide(repository: str, result: dict, before: dict, now: float) -> None:
         if run.get("conclusion") not in _OK
     }
     result["jobs"] = [job for jobs in bad.values() for job in jobs]
-    if any(not job["noRunner"] for job in result["jobs"]):
+    if any(not (job["noRunner"] or job["dependent"]) for job in result["jobs"]):
         result["state"] = "failed"
         return
     if not bad:

@@ -15,6 +15,11 @@ A job counts as one without a runner when it has no runner and no steps, and
 its annotation says the job `was not acquired by Runner`. Every other failure
 is returned and never rerun: a failing test, a timeout, a cancelled run.
 
+A job that `needs` the lost one, such as a summary job, fails with it and is
+rerun with it. GitHub creates such a job only when the jobs it needs have
+ended, so `dependent` is true for a failed job created after the lost one
+ended.
+
 ## When it reruns
 
 The first rerun comes 15 minutes after the first attempt ended. The next ones
@@ -39,7 +44,7 @@ concurrency group.
 
 `--json` has `repository`, `number`, `workflow`, `sha`, `state`, `jobs`,
 `reran`, `since` and `next`. Each of `jobs` has `name`, `conclusion`,
-`noRunner` and `link`. `passed` covers GitHub Actions only: read
+`noRunner`, `dependent` and `link`. `passed` covers GitHub Actions only: read
 `gw ci-checks` before a merge.
 
 `--wait` returns when the state is neither `running` nor `waiting`, which can
