@@ -1,10 +1,9 @@
 # Preflight
 
-`gw preflight` checks whether gw and its agent plugin are set up in the
-repository it runs in. It reads; it writes no file, no ref and no forge
-setting, and it never syncs first. Run it once in each repository, and
-`/worktrees:preflight project` to write the project files it reports
-missing.
+`gw preflight` checks whether gw is set up in the repository it runs in, and
+whether your Claude Code and Codex enable the agent plugin. It reads; it
+writes no file, no ref and no forge setting, and it never syncs first. Run it
+once in each repository.
 
 ```console
 gw preflight          # one line a check, with its fix
@@ -20,8 +19,8 @@ at least one is `missing` or `wrong`. Outside a repository it exits 3.
 | --- | --- | --- |
 | `forge-cli` | `gh auth status --hostname HOST` succeeds for a GitHub remote, `glab auth status` for a GitLab one | no default remote, a remote on another host, or `WORKTREES_OFFLINE` once the CLI is found installed |
 | `squash-defaults` | GitHub's `allow_squash_merge` is true, `squash_merge_commit_title` is `PR_TITLE` and `squash_merge_commit_message` is `PR_BODY` | no GitHub remote, `gh` not signed in, `WORKTREES_OFFLINE`, or a repository whose settings GitHub does not show to this account |
-| `claude-code` | the top level's `.claude/settings.json` declares the `mihaibojin` marketplace and sets `worktrees@mihaibojin` to true | never |
-| `codex` | the top level's `.codex/config.toml` declares the `mihaibojin` marketplace and enables `worktrees@mihaibojin` | never |
+| `claude-code` | `~/.claude/settings.json` enables `worktrees@mihaibojin` | `~/.claude` does not exist |
+| `codex` | `~/.codex/config.toml` enables `worktrees@mihaibojin` | `~/.codex` does not exist |
 | `shell-plugin` | `WORKTREES_PLUGIN_VERSION` is the release of these commands | never |
 
 ## Squash defaults
@@ -40,65 +39,34 @@ It adds `-F allow_squash_merge=true` when squash merging is off, and
 `--hostname HOST` for a GitHub Enterprise host. gw reads these settings with
 `gh api repos/OWNER/REPO` and never writes them.
 
-## Claude Code
+## The agent plugin
 
-```json
-{
-  "extraKnownMarketplaces": {
-    "mihaibojin": {
-      "source": {
-        "source": "github",
-        "repo": "MihaiBojin/agent-plugins"
-      }
-    }
-  },
-  "enabledPlugins": {
-    "worktrees@mihaibojin": true
-  }
-}
-```
-
-[Claude Code's settings reference](https://code.claude.com/docs/en/settings-reference#extraknownmarketplaces)
-names both keys. `additionalMarketplaces`, the alias it documents, counts as
-`extraKnownMarketplaces`. Claude Code reads the marketplace only after a
-person trusts the folder, and
-[loads a plugin the project enables](https://code.claude.com/docs/en/plugins/loading#enabled-in-project-settings-but-not-installed)
-only once it is installed on that machine:
+Install it at user level. A project install keeps its own version and
+conflicts with the user's, so the checks read no file in the repository.
 
 ```console
-claude plugin install worktrees@mihaibojin --scope project
+claude plugin marketplace add MihaiBojin/agent-plugins
+claude plugin install worktrees@mihaibojin
 ```
 
-## Codex
-
-```toml
-[marketplaces.mihaibojin]
-source_type = "git"
-source = "https://github.com/MihaiBojin/agent-plugins.git"
-
-[plugins."worktrees@mihaibojin"]
-enabled = true
+```console
+codex plugin marketplace add MihaiBojin/agent-plugins
+codex plugin add worktrees@mihaibojin
 ```
 
-Codex reads a project's `.codex/config.toml` only in a trusted project, and
-does not clone a marketplace declared there:
-`codex plugin marketplace upgrade mihaibojin` clones it and installs the
-plugins the project enables.
+`CLAUDE_CONFIG_DIR` and `CODEX_HOME` name another directory than `~/.claude`
+and `~/.codex`.
 
-The `codex` check covers plugin configuration. The preflight skill checks
-permissions separately, even when the CLI reports every check as `ok`.
-In Codex, `/worktrees:preflight user` installs the bundled
-[permission rules](../../plugin/skills/preflight/worktrees.rules) into
+The checks cover the plugin, not permissions. `/worktrees:preflight` checks
+those, even when the CLI reports every check as `ok`. In Codex it installs the
+bundled [permission rules](../../plugin/skills/preflight/worktrees.rules) into
 `${CODEX_HOME:-$HOME/.codex}/rules/worktrees.rules`.
-`/worktrees:preflight project` uses `.codex/rules/worktrees.rules` under the
-repository root. Claude Code uses its own settings files for those scopes.
 
 The skill prepares a candidate with missing rules appended and the
 denials earlier bundles shipped removed, preserves other rules and comments, and validates it with `codex execpolicy check`.
 It shows the target and additions before asking to install them. Existing
 `prompt` or `forbidden` decisions remain in effect where they match; an
-allow rule cannot override them. Restart Codex after installation. Project
-rules apply only in a trusted project.
+allow rule cannot override them. Restart Codex after installation.
 
 ## Shell plugin
 

@@ -18,6 +18,16 @@ not in here, whatever it cost to build.
 A release closes with a `### Choices` section when a decision in it is worth
 the reader's time: what was chosen, and what the alternative failed to do.
 
+## 0.22.0 - 2026-12-24
+
+### Changed
+
+`gw preflight` checks that your own Claude Code and Codex settings enable the agent plugin, and prints the commands that install it at user level. It no longer reads the repository's `.claude/settings.json` or `.codex/config.toml`. A client whose directory does not exist is skipped.
+
+### Removed
+
+`/worktrees:preflight project`. A project install keeps its own version and conflicts with the one at user level. `/worktrees:preflight` takes no argument and writes your own permission rules only. To clean up a repository it configured, remove `worktrees@mihaibojin` and the `mihaibojin` marketplace from its `.claude/settings.json` and `.codex/config.toml`.
+
 ## 0.21.0 - 2026-12-24
 
 ### Added

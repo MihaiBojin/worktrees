@@ -64,10 +64,8 @@ one version's path, so recheck that path after each update.
 ## Claude Code
 
 [`preflight/rules.json`](../preflight/rules.json) holds them, for
-`permissions.allow` in `~/.claude/settings.json` or the project's
-`.claude/settings.json`.
-`/worktrees:preflight user` or `/worktrees:preflight project` adds the
-missing ones after showing them. The allow rules are what lets a merge
+`permissions.allow` in `~/.claude/settings.json`.
+`/worktrees:preflight` adds the missing ones after showing them. The allow rules are what lets a merge
 through auto mode, whose classifier otherwise blocks merging a pull request
 no human approved; a skill's own `allowed-tools` lasts only the turn that
 invoked it.
@@ -85,14 +83,13 @@ access or keeps `.git` read-only needs these rules for fetches and Git
 writes, including writes to a linked worktree's shared Git directory.
 
 [`preflight/worktrees.rules`](../preflight/worktrees.rules) holds the Codex
-rules. In Codex, `/worktrees:preflight user` adds them under
-`${CODEX_HOME:-$HOME/.codex}/rules/worktrees.rules`;
-`/worktrees:preflight project` adds them to `.codex/rules/worktrees.rules`.
+rules. In Codex, `/worktrees:preflight` adds them under
+`${CODEX_HOME:-$HOME/.codex}/rules/worktrees.rules`.
 The skill prepares a merged file, validates it with `codex execpolicy check`,
 and shows additions and the retired denials earlier bundles shipped
 before asking to copy it.
 Custom rules stay in place, and the strictest matching decision wins. Restart Codex after
-installation. Project rules load only in trusted projects.
+installation.
 
 A Codex rule matches whole words from the start of the command. Allowing
 `git push` covers every trailing argument, including tag refs and leased

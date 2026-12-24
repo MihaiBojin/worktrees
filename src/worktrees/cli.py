@@ -1545,10 +1545,9 @@ def run_preflight(args: argparse.Namespace) -> int:
     from .git import options
 
     options.verbose = args.verbose
-    top = R.toplevel().value
-    if not top:
+    if not R.toplevel().value:
         raise Refused("gw preflight checks a repository; run it inside one")
-    checks = preflight.run(Path(top), plugin_state())
+    checks = preflight.run(plugin_state())
     if args.json:
         print(_json({"checks": checks}))
     else:
@@ -2525,8 +2524,8 @@ _COMMANDS: dict[str, _Command] = {
         _add_preflight_flags,
         "check gw and its agent plugin are set up here",
         "Check that the forge's CLI is signed in, that GitHub squashes with "
-        "each pull request's title and body, that the project's Claude Code "
-        "and Codex settings enable the agent plugin, and that the shell "
+        "each pull request's title and body, that your Claude Code and Codex "
+        "settings enable the agent plugin, and that the shell "
         "plugin is this release. It changes nothing, never syncs first, and "
         "exits 1 when a check that ran is not ok.",
     ),

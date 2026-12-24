@@ -102,7 +102,7 @@ A plugin cannot grant its own skill the right to push or merge. Read
 
 When any rule is missing, name the missing lines and the file they go in
 once, in your reply, then go on. In Claude Code, add that
-`/worktrees:preflight user` or `/worktrees:preflight project` writes them.
+`/worktrees:preflight` writes them.
 The client will ask before each command those rules would have covered.
 Never edit those files yourself.
 
