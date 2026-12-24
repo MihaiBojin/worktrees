@@ -333,15 +333,19 @@ result to `worktrees-v<version>` through `signed-push` and opens
 the job waits for them and squash-merges it at the head they ran on. The
 marketplace's `main` requires no checks, so the wait is the job's: a failed
 check, or no check registered within five minutes, fails the job and leaves
-the pull request open for a person. The README row there is shorter prose of
+the pull request open for a person. GitHub cancels a job that waits 15
+minutes for a runner, which the marketplace's macOS job does when macOS
+runners are scarce, and the job reruns each cancelled check up to three
+times before it gives up. The README row there is shorter prose of
 its own and is not touched. A rerun finds the branch: with its pull request
 open it waits and merges, and without one it fails with an error naming the
 branch.
 
 `GITHUB_TOKEN` cannot write to another repository, so the job runs as a
 GitHub App, the same setup `releasetools/cli` uses to reach its Homebrew tap.
-The App needs Contents and Pull requests write, and an installation covering
-`worktrees` and `agent-plugins`. A personal account has no account-level
+The App needs Contents and Pull requests write, Actions write to rerun a
+cancelled check, and an installation covering `worktrees` and
+`agent-plugins`. A personal account has no account-level
 Actions secrets, so both values live on this repository:
 
 ```console
