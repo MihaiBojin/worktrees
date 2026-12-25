@@ -15,7 +15,7 @@ import signal
 import sys
 import termios
 import tty
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager, nullcontext
 
 from . import layout, render
@@ -91,6 +91,11 @@ def matches(query: str, worktrees: Sequence[Worktree]) -> list[Worktree]:
 
 # Key presses by name. Any other one-character string is typed into the filter.
 UP, DOWN, PICK, ESC, ERASE, CANCEL = "up", "down", "pick", "esc", "erase", "cancel"
+# Not a key: a status arrived, so the rows are drawn again.
+REFRESH = "refresh"
+
+# The STATUS cell of a row, and the descriptor that has a byte once per change.
+Status = tuple[Callable[[Worktree], str], int]
 
 
 def _narrow(
@@ -115,6 +120,7 @@ def choose(
     at: Worktree | None = None,
     here: Worktree | None = None,
     query: str = "",
+    status: Status | None = None,
 ) -> Worktree | None:
     """Ask which one, and None means cancelled.
 
@@ -138,6 +144,8 @@ def choose(
     missing. `at` is the candidate highlighted first, and `here` is one that
     can be picked and is also where you stand, marked `*` after its name.
 
+    `status` adds a STATUS column whose cells change while the list is up.
+
     A run whose stdin is not a terminal is refused rather than left to block:
     an agent or a pipe reaching a prompt would hang, and --json answers the
     same question without one.
@@ -148,7 +156,7 @@ def choose(
     if outright and len(offered) == 1:
         return offered[0]
     if keys is not None:
-        return _select(candidates, keys, shown, at, here, query)
+        return _select(candidates, keys, shown, at, here, query, status)
 
     if not sys.stdin.isatty():
         count = len(offered)
@@ -157,8 +165,8 @@ def choose(
             f"{count} {noun} to choose from and this is not a terminal; "
             "narrow the query, or use --table or --json"
         )
-    with _cbreak() as pressed:
-        return _select(candidates, pressed, shown, at, here, query)
+    with _cbreak(status[1] if status else None) as pressed:
+        return _select(candidates, pressed, shown, at, here, query, status)
 
 
 def yes(question: str, keys: Iterator[str] | None = None) -> bool:
@@ -211,7 +219,7 @@ def line(question: str, keys: Iterator[str] | None = None) -> str | None:
 
 
 @contextmanager
-def _cbreak() -> Iterator[Iterator[str]]:
+def _cbreak(bell: int | None = None) -> Iterator[Iterator[str]]:
     """Key presses from stdin, in cbreak mode until the block ends.
 
     Cbreak rather than raw: keys arrive one at a time and unechoed, and
@@ -229,12 +237,17 @@ def _cbreak() -> Iterator[Iterator[str]]:
     previous = signal.set_wakeup_fd(signalled)
     try:
         tty.setcbreak(fd, termios.TCSANOW)
-        yield _keys(fd, wake)
+        yield _keys(fd, wake, bell=bell)
     finally:
         termios.tcsetattr(fd, termios.TCSANOW, saved)
         signal.set_wakeup_fd(previous)
         os.close(wake)
         os.close(signalled)
+
+
+def redraws() -> bool:
+    """Whether stderr is a terminal that can draw the list in place."""
+    return sys.stderr.isatty() and os.environ.get("TERM") != "dumb"
 
 
 def _select(
@@ -244,6 +257,7 @@ def _select(
     first: Worktree | None,
     here: Worktree | None,
     query: str,
+    status: Status | None = None,
 ) -> Worktree | None:
     """Draw the list on stderr, follow the keys, and return the pick.
 
@@ -252,18 +266,24 @@ def _select(
     list is printed once, each move prints the row it lands on, and each
     change to the filter prints the rows it leaves.
     """
-    redraw = sys.stderr.isatty() and os.environ.get("TERM") != "dumb"
+    redraw = redraws()
 
     def cells(mark: str, wt: Worktree) -> list[str]:
         branch = wt.label + (" *" if wt is here else "")
-        return [mark, layout.name_of(wt.path), branch, wt.path]
+        state = [status[0](wt)] if status else []
+        return [mark, layout.name_of(wt.path), branch, *state, wt.path]
 
-    header = ["", "WORKTREE", "BRANCH", "PATH"]
-    # Over every row the filter could leave, so the columns hold still as
-    # the list narrows.
-    every = [header, *(cells(m, wt) for m, wt in shown)]
-    every += [cells(">", wt) for wt in candidates]
-    widths = [max(len(c[i]) for c in every) for i in range(3)]
+    header = ["", "WORKTREE", "BRANCH", *(["STATUS"] if status else []), "PATH"]
+    widths = [0] * (len(header) - 1)
+
+    def measure() -> None:
+        """Over every row the filter could leave, and never narrower than
+        before, so the columns hold still as the list narrows."""
+        every = [header, *(cells(m, wt) for m, wt in shown)]
+        every += [cells(">", wt) for wt in candidates]
+        widths[:] = [max(w, *(len(c[i]) for c in every)) for i, w in enumerate(widths)]
+
+    measure()
 
     # The climb counts lines, so where the list is redrawn the frame has to
     # fit the screen: every row is cut to the terminal's width, less the last
@@ -295,15 +315,12 @@ def _select(
         return "  ".join(out)
 
     def row(wt: Worktree, lit: bool) -> str:
-        if lit:
-            codes = [
-                render.BOLD,
-                render.BOLD + render.REVERSE,
-                render.BRANCH + render.REVERSE,
-                render.DIM,
-            ]
-            return line(cells(">", wt), codes)
-        return line(cells("", wt), [render.DIM, render.BOLD, render.BRANCH, render.DIM])
+        texts = cells(">" if lit else "", wt)
+        plain = texts[-2] in ("clean", "…")
+        state = [render.DIM if plain else render.YELLOW] if status else []
+        on = render.REVERSE if lit else ""
+        codes = [render.BOLD if lit else render.DIM, render.BOLD + on]
+        return line(texts, [*codes, render.BRANCH + on, *state, render.DIM])
 
     def frame() -> list[str]:
         nonlocal top
@@ -311,9 +328,9 @@ def _select(
         fits = len(offered) if height is None else max(1, height - 2 - len(seen))
         top = min(max(top, at - fits + 1), at)
         # The rows that cannot be picked stay grey, their worktree name bold.
-        dim = [render.DIM, render.BOLD + render.DIM, render.DIM, render.DIM]
+        dim = [render.DIM, render.BOLD + render.DIM, *[render.DIM] * (len(header) - 2)]
         return [
-            line(header, [render.BOLD] * 4),
+            line(header, [render.BOLD] * len(header)),
             *(line(cells(m, wt), dim) for m, wt in seen),
             *(row(wt, top + i == at) for i, wt in enumerate(offered[top : top + fits])),
         ]
@@ -332,11 +349,15 @@ def _select(
         key = next(keys, CANCEL)
         if key == PICK and not offered:
             continue
-        if key in (PICK, CANCEL) or (key == ESC and not query):
+        if key == REFRESH:
+            if not redraw:
+                continue
+            measure()
+        elif key in (PICK, CANCEL) or (key == ESC and not query):
             sys.stderr.write("\n")
             sys.stderr.flush()
             return offered[at] if key == PICK else None
-        if key in (UP, DOWN):
+        elif key in (UP, DOWN):
             if not offered:
                 continue
             at = (at + (1 if key == DOWN else -1)) % len(offered)
@@ -366,7 +387,7 @@ def _select(
             sys.stderr.write("\n" + "".join(f"{t}\n" for t in drawn) + prompt())
 
 
-def _keys(fd: int, *wake: int) -> Iterator[str]:
+def _keys(fd: int, *wake: int, bell: int | None = None) -> Iterator[str]:
     """Key presses by name, read one byte at a time from a cbreak terminal.
 
     An arrow is `ESC [ A` or, in a terminal's application mode, `ESC O A`.
@@ -376,13 +397,19 @@ def _keys(fd: int, *wake: int) -> Iterator[str]:
     writes a whole sequence at once; a byte that follows it and starts no
     sequence is a key of its own, so two escapes arriving together are two.
     Printable ASCII is typed into the filter. A byte on `wake` ends the wait
-    for a key, so Python raises the KeyboardInterrupt it holds.
+    for a key, so Python raises the KeyboardInterrupt it holds. Bytes on
+    `bell` are one REFRESH, and a key waiting beside them goes first.
     """
     arrows = {b"A": UP, b"B": DOWN}
     pending = b""
     while True:
         if not pending:
-            select.select([fd, *wake], [], [])
+            waiting = [fd, *wake, *([] if bell is None else [bell])]
+            ready = select.select(waiting, [], [])[0]
+            if ready == [bell]:
+                os.read(ready[0], 4096)
+                yield REFRESH
+                continue
         byte, pending = (pending or os.read(fd, 1)), b""
         if byte in (b"", b"\x04"):
             yield CANCEL

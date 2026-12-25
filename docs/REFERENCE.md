@@ -666,7 +666,8 @@ another repository. `gw branch status --json` and `gw branch prune --json`
 carry `head_sha`, the commit the head ref named when the branches were
 assessed, or an empty string when the head does not resolve.
 `gw list --json` and `gw select-main --json` put navigation rows in
-`worktrees`, with `branch`, `path`, `main`, `here` and `flags`. Do not apply
+`worktrees`, with `branch`, `path`, `main`, `here` and `flags`. `gw list`
+adds the [status fields](commands/list.md#status). Do not apply
 a top-level array filter.
 
 Removal JSON reports actual outcomes. `gw prune` has `removed`, `failed` and

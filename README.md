@@ -109,7 +109,9 @@ on the remote needs confirmation or `--yes`.
 
 Use `gw list` to choose another worktree. Type to filter, use the arrow keys
 to move, and press enter to select. `gw list fix-parser` selects a unique
-match directly. Without a terminal, `gw list` prints metadata. The shell
+match directly. Its STATUS column shows uncommitted work, commits ahead and
+behind, the pull request the last sync found, and whether a process is in the
+worktree. Without a terminal, `gw list` prints metadata. The shell
 plugin performs the directory change.
 
 ## Commands
@@ -225,7 +227,7 @@ the remote used for assessments.
 Assessments sync first when the default remote has never synced or its
 last sync is at least 300 seconds old. `WORKTREES_SYNC_TTL` changes that
 interval in whole seconds. A failed sync warns and the assessment proceeds
-with available evidence. `gw list` reads local worktree records without
+with available evidence. `gw list` reads local state without
 syncing.
 
 `gw fast-forward` fetches the default remote when sync is due and reads
