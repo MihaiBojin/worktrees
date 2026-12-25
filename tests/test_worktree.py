@@ -195,7 +195,7 @@ def test_list_marks_the_one_you_stand_in(world) -> None:
     p = run(world, "gw", "list", "--table", at=wt)
     assert p.returncode == 0, p.stderr
     head, *body = p.stdout.splitlines()
-    assert head.split() == ["WORKTREE", "BRANCH", "PATH"]
+    assert head.split() == ["WORKTREE", "BRANCH", "STATUS", "PATH"]
     marks = {ln[3:].split()[1]: ln[0] for ln in body}
     assert marks == {"main": " ", "one": "*"}
 

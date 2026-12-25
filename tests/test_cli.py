@@ -1213,7 +1213,7 @@ def test_list_shows_the_worktree_you_are_standing_in_unnumbered(world) -> None:
     wt = world.worktree("cleanup")
     code, out = run_on_a_terminal_at(world, wt, "gw", "list", answer="\x1b")
     assert code == 0, out
-    assert re.search(r"^\s+WORKTREE\s+BRANCH\s+PATH$", out, re.M), out
+    assert re.search(r"^\s+WORKTREE\s+BRANCH\s+STATUS\s+PATH$", out, re.M), out
     assert re.search(r"^\*\s+cleanup\s+cleanup\s", out, re.M), out
     assert re.search(r"^>\s+repo\s+main\s", out, re.M), out
     assert "which? [type to filter, up/down and enter, esc to cancel]" in out

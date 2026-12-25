@@ -365,12 +365,23 @@ Typing filters the list with the matching `gw list QUERY` uses, so a
 repository with forty worktrees narrows to one in a few keys:
 
 ```
-   WORKTREE    BRANCH      PATH
->  repo        main        /home/you/git/repo
-   fix-parser  fix-parser  /home/you/git/.worktrees/fix-parser/repo
-   add-tests   add-tests   /home/you/git/.worktrees/add-tests/repo
+   WORKTREE    BRANCH      STATUS                    PATH
+>  repo        main        clean                     /home/you/git/repo
+   fix-parser  fix-parser  3 modified, ↑2, #41 open  /home/you/git/.worktrees/fix-parser/repo
+   add-tests   add-tests   …                         /home/you/git/.worktrees/add-tests/repo
 which? [type to filter, up/down and enter, esc to cancel]
 ```
+
+`gw list` alone has the STATUS column. `states.Reading` runs one
+`git status` a worktree on daemon threads, a core each and eight at most,
+and the picker draws before any has answered: each answer puts a byte on a
+pipe that `pick._keys` waits on beside the keyboard, and the list is redrawn.
+They are not a pool, whose exit joins every thread, so ctrl-c or a pick would
+wait for the slowest `git status`. A list that cannot be redrawn, `--table`
+and `--json` wait for every answer behind the spinner. A locked worktree and
+one whose checkout is gone run no `git status`. The request comes from the
+sync cache, when it names the commit the branch stands on, and the processes
+from `occupants.standing_in`; nothing is fetched.
 
 Every printable key goes into the filter, digits included, because names
 carry them: `release-0.6.2`, and every branch `gw fast-forward` names. Rows carry no
@@ -574,7 +585,7 @@ same `sync.run` first when
 `WORKTREES_SYNC_TTL` seconds old, 300 by default. The forge time is not read,
 since a forge that keeps failing would sync before every command. Without a
 default remote nothing syncs first, because sync records nothing there.
-`gw list` reads only the worktree records, so it never syncs first and
+`gw list` answers from local state, so it never syncs first and
 prints no word about how fresh the evidence is; its `--json` takes `head`
 and `lastSync` from the cache. `gw fast-forward` runs `sync.fetch`
 instead when one is due, which fetches the default remote and records the

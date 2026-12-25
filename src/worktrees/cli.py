@@ -321,6 +321,7 @@ def _explain() -> int:
         prune,
         push,
         repo,
+        states,
         update,
         verdicts,
         worktree,
@@ -1711,7 +1712,7 @@ def run_list(args: argparse.Namespace) -> int:
     you anywhere.
     """
 
-    from . import layout, pick
+    from . import layout, pick, progress, states
     from . import repo as R
     from .git import options
 
@@ -1722,13 +1723,23 @@ def run_list(args: argparse.Namespace) -> int:
     if args.complete:
         return _complete_worktrees(include_main=True)
 
+    def every_state(rows: list[R.Worktree]) -> states.Reading:
+        with progress.running():  # first, since it clears what threads said
+            reading = states.Reading(rows)
+            reading.wait()
+        return reading
+
     here = R.toplevel().value
     rows = [w for w in R.worktrees() if "bare" not in w.flags]
 
     found = pick.matches(args.query, rows)
 
     if args.json:
-        print(_json(_worktree_rows(found, here), indent=2))
+        known = every_state(found).states
+        listed = _worktree_rows(found, here)
+        for entry in listed:
+            entry.update(known[entry["path"]].data())
+        print(_json(listed, indent=2))
         return 0
 
     if not found:
@@ -1738,12 +1749,14 @@ def run_list(args: argparse.Namespace) -> int:
     if args.table or not sys.stdin.isatty():
         # The picker's columns, without its numbers: `*` marks where you are.
         # Never coloured: like --json, it is what a script reads.
-        head: Row = ("", "WORKTREE", "BRANCH", "PATH")
+        reading = every_state(found)
+        head: Row = ("", "WORKTREE", "BRANCH", "STATUS", "PATH")
         body: list[Row] = [
             (
                 "*" if _same(w.path, here) else "",
                 layout.name_of(w.path),
                 w.label,
+                reading.summary(w),
                 w.path,
             )
             for w in found
@@ -1775,12 +1788,18 @@ def run_list(args: argparse.Namespace) -> int:
     # which. No query has not, even when the repository holds exactly one
     # other worktree.
     everyone = [w for w in rows if offerable(w)]
+    status = None
+    if not (args.query and len(offered) == 1):
+        # A list that cannot be redrawn is printed once, so it waits.
+        reading = states.Reading(rows) if pick.redraws() else every_state(rows)
+        status = (reading.summary, reading.bell)
     chosen = pick.choose(
         everyone,
         outright=bool(args.query),
         shown=[("*", w) for w in rows if not offerable(w)],
         here=next((w for w in everyone if _same(w.path, here)), None),
         query=args.query or "",
+        status=status,
     )
     return _land(chosen)
 

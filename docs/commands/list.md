@@ -31,6 +31,44 @@ stands on `main`, and `BRANCH (main)` otherwise, so `main` finds it whatever
 branch it holds. A linked worktree you stand in is shown with `*` and never
 offered: picking it would take you nowhere.
 
+## Status
+
+The STATUS column says what is not zero, or the branch's state when all is.
+
+| STATUS | meaning |
+| --- | --- |
+| `rebase in progress` | a rebase, merge, cherry-pick, revert or bisect waits to be finished |
+| `3 modified` | tracked files with changes, staged or not |
+| `2 untracked` | untracked files and directories, as `git status` lists them |
+| `↑2 ↓4` | commits ahead of and behind the upstream, by the last fetch |
+| `clean` | nothing above applies |
+| `no upstream` | nothing to commit, and the branch follows no remote branch; a repository without a default remote reads `clean` |
+| `upstream gone` | nothing to commit, and the upstream's remote-tracking ref is deleted |
+| `detached` | nothing to commit, and no branch is checked out |
+| `locked` | `git status` is not run in a locked worktree |
+| `missing` | the checkout is gone, so there is nothing to read |
+| `unreadable` | git failed in it; `statusError` in `--json` has the reason |
+| `#41 open` | the pull or merge request the last sync found for the branch at this commit: `open`, `closed` or `merged` |
+| `in use` | a process has its working directory in it |
+
+`gw list` runs one `git status` a worktree, on a thread per core and eight at
+most. The picker opens at once, shows `…` for a status still being read and
+fills it in while you type. A terminal that cannot redraw a line, `--table`
+and `--json` wait for every status. Ctrl-c ends the wait at once.
+
+`--json` gives the same facts as fields. Each is null where it was not read.
+
+| field | value |
+| --- | --- |
+| `dirty` | whether any file is modified or untracked |
+| `changed`, `untracked` | counts of files |
+| `upstream` | such as `origin/fix-parser`, or empty |
+| `ahead`, `behind` | commits, null without an upstream to compare with |
+| `operation` | `rebase`, `merge` and so on, or empty |
+| `request` | `number`, `state` and `url` |
+| `processes` | a list of `pid` and `name` |
+| `statusError` | what git said when it failed |
+
 ## Matching
 
 A query that is exactly one worktree's name, branch or path matches that
@@ -79,15 +117,16 @@ cancel prints `nothing picked` and exits 0; ctrl-c exits 130.
 
 Nonterminal stdin, or `--table`, prints a table of every match, `*` marking
 where you stand, and changes nothing. `--json` puts the matches in
-`worktrees`, each with `branch`, `path`, `main`, `here` and `flags`.
+`worktrees`, each with `branch`, `path`, `main`, `here`, `flags` and the
+[status fields](#status).
 
 | no worktree matches | exit | stdout |
 | --- | --- | --- |
 | `--json` | 0 | an empty `worktrees` list |
 | table or picker | 1 | nothing; `no worktree matches` on stderr |
 
-`gw list` reads only the worktree records, which no fetch changes, so it
-never syncs first and prints no word about how fresh the evidence is.
+`gw list` never fetches or syncs first and prints no word about how fresh the
+evidence is. `lastSync` in `--json` dates the upstream and the pull request.
 
 ## select-main
 

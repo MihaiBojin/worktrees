@@ -667,17 +667,23 @@ def test_ambiguous_gw_navigation_uses_the_list_picker(world, shell):
 
 @pytest.mark.parametrize("shell", ["fish", "zsh"])
 def test_json_is_forwarded_when_a_relative_directory_has_its_name(world, shell):
+    """`gw select-main`, whose JSON is short enough to be a path; `gw list`
+    prints more than a path may hold."""
     bin_dir = _cli_binaries(world)
     payload = subprocess.check_output(
-        [str(bin_dir / "gw"), "list", "--json"], cwd=world.repo, env=env_for(world)
+        [str(bin_dir / "gw"), "select-main", "--json"],
+        cwd=world.repo,
+        env=env_for(world),
     )
     target = world.repo / os.fsdecode(payload.removesuffix(b"\n"))
     target.mkdir(parents=True)
     assert payload == subprocess.check_output(
-        [str(bin_dir / "gw"), "list", "--json"], cwd=world.repo, env=env_for(world)
+        [str(bin_dir / "gw"), "select-main", "--json"],
+        cwd=world.repo,
+        env=env_for(world),
     )
     process, cwd = _drive(
-        shell, bin_dir, ["gw", "list", "--json"], world.repo, env_for(world)
+        shell, bin_dir, ["gw", "select-main", "--json"], world.repo, env_for(world)
     )
     assert process.returncode == 0, process.stderr
     assert process.stdout == payload
