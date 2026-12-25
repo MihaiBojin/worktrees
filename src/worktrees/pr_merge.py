@@ -348,6 +348,11 @@ def _snapshot(number: int) -> dict:
         raise Refused(str(exc)) from None
 
 
+def head(number: int) -> str:
+    """The head commit to merge when the caller names none."""
+    return _snapshot(number)["pr"]["headSha"]
+
+
 def _squash_settings(repository: str, lower: tuple[tuple[int, str], ...]) -> list[str]:
     """A warning when the members merged with the named one will not take
     their own title and body: GitHub builds their messages from the

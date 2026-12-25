@@ -359,6 +359,14 @@ def test_unreadable_or_unrecognised_answer_refuses_without_retry(
     assert len(writes(github)) <= 1
 
 
+def test_one_number_without_a_head_merges_the_head_it_reads(world, github) -> None:
+    proc = cli(world, "merge", "7", "--json", env=github.env())
+    assert proc.returncode == 0, proc.stderr
+    assert json.loads(proc.stdout)["sha"] == MERGE
+    (call,) = writes(github)
+    assert "sha=" + HEAD in call
+
+
 def test_offline_refuses_without_network(world, github) -> None:
     proc = run(world, github, WORKTREES_OFFLINE="1")
     assert proc.returncode == 3
@@ -369,7 +377,6 @@ def test_offline_refuses_without_network(world, github) -> None:
     "args",
     [
         [],
-        ["7"],
         ["7", "--match-head-commit", "short"],
         *[
             ["7", flag, "--match-head-commit", HEAD]
