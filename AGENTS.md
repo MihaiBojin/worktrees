@@ -20,6 +20,10 @@ which `-x` and `--pdb` need.
 unstaged is invisible to it. Stage before running the hooks, or install them
 and let the commit do it.
 
+Leave `CHANGELOG.md` and the version alone outside a release pull request.
+The note for a change goes in its pull request's `release-note` block, and
+`/release:prepare` collects those blocks at the release.
+
 Read [scripts/README.md](scripts/README.md) before measuring anything. It says
 what is worth timing and what is not, and why every interpreter the benchmark
 touches comes from uv: a run that compares packagers rather than versions

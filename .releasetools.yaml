@@ -29,4 +29,6 @@ release:
   registry: https://pypi.org/pypi/git-worktrees/{version}/json
 
 conventions:
-  except: [tag-version-to-release]
+  # The release collates the `release-note` blocks, so branches worked on in
+  # parallel never conflict in CHANGELOG.md or on the next version.
+  except: [tag-version-to-release, changelog-per-change]

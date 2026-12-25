@@ -229,7 +229,9 @@ very end of a publish run, after everything else has already happened. The
 distribution is `git-worktrees`; PyPI's `worktrees` belongs to somebody else.
 
 `/release:prepare` writes the `CHANGELOG.md` entry on the release branch, so
-the notes are reviewed in the same pull request as the version bump. Both
+the notes are reviewed in the same pull request as the version bump. It
+collects the `release-note` block of each pull request merged since the last
+release, and no other pull request edits the changelog or the version. Both
 commands come from the `release` plugin in the release-tools marketplace:
 
 ```console
