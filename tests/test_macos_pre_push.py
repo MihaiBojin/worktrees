@@ -21,7 +21,7 @@ def run(world, tmp_path: Path, system: str = "Darwin", tests: int = 0, **env: st
     for name, body in {
         "uname": f'[ "$1" = -m ] && echo arm64 || echo {system}',
         "sw_vers": "echo 26.6",
-        "uv": f'echo "uv $*" >>"{log}"; exit {tests}',
+        "uv": f'echo "uv $* GIT_DIR=$GIT_DIR." >>"{log}"; exit {tests}',
         "gh": f'echo "gh $*" >>"{log}"',
     }.items():
         (stubs / name).write_text(f"#!/bin/bash\n{body}\n")
@@ -49,6 +49,14 @@ def calls(log: Path, want: str = "", wait: float = 0) -> list[str]:
         if want in "\n".join(lines) or time.monotonic() >= end:
             return lines
         time.sleep(0.05)
+
+
+def test_hides_the_pushed_repository_from_the_tests(world, tmp_path):
+    """git sets GIT_DIR for a hook in a linked worktree, and a test's own
+    `git init --bare` would then turn the real repository bare."""
+    proc, log, _ = run(world, tmp_path, GIT_DIR=str(world.repo / ".git"))
+    assert proc.returncode == 0, proc.stderr
+    assert calls(log)[0].endswith("GIT_DIR=.")
 
 
 def test_marks_the_pushed_commit(world, tmp_path):
