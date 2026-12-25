@@ -18,6 +18,16 @@ not in here, whatever it cost to build.
 A release closes with a `### Choices` section when a decision in it is worth
 the reader's time: what was chosen, and what the alternative failed to do.
 
+## 0.24.0 - 2026-12-25
+
+### Added
+
+`gw list` has a STATUS column: uncommitted and untracked files, commits ahead and behind, an operation in progress, the pull request the last sync found, and whether a process is in the worktree. The picker opens at once and fills the column in. `gw list --json` rows gain the same facts as fields.
+
+`gw merge NUMBER` works without `--match-head-commit`. It merges the head it reads, after the same checks as before. Pass the flag to refuse a pull request that moved since you reviewed it.
+
+`/worktrees:ship-it` deletes the local branches it merged and leaves the worktree on a detached HEAD at the head branch, ready for `gw branch create`. It deletes only branches `gw branch prune` proves merged, and prints the command that restores each.
+
 ## 0.23.0 - 2026-12-25
 
 ### Changed
