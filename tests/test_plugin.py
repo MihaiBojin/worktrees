@@ -496,6 +496,18 @@ def test_ship_it_never_writes_a_flag_that_bypasses_or_forces() -> None:
             assert flag not in words, command
 
 
+def test_ship_it_deletes_only_named_branches_proved_merged() -> None:
+    """`--delete` would lift a protection, and `--all` or `gw prune` would
+    reach branches and worktrees this run did not merge."""
+    text = SHIP_IT.read_text()
+    removals = re.findall(
+        r"^(?:command )?(?:gw (?:branch prune|prune|remove)|git branch -[dD]) ?.*$",
+        text,
+        re.M,
+    )
+    assert removals == ["gw branch prune 'BRANCH_1' 'BRANCH_2' --yes --json"]
+
+
 @pytest.mark.parametrize(
     "command",
     [

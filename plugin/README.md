@@ -145,6 +145,11 @@ plugin is installed, the CI fixes, and the merge. With `--update=merge`,
 `gw update` brings in the review target and `gw push --ff-only` publishes
 without rewriting branch history.
 
+After a merge it deletes the local branches it merged, through
+`gw branch prune`, and leaves the worktree on a detached HEAD at the head
+branch, ready for `gw branch create`. No bundled rule covers that deletion,
+so your client may ask.
+
 `/worktrees:ship-it fix-parser add-tests` does the same for each branch, one
 after another, switching this worktree to each. A branch checked out in
 another worktree is being worked on there: it is reported and left alone.
