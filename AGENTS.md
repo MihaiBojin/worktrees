@@ -261,11 +261,11 @@ assumes a plugin root or a checkout at a known path.
 | skill | runs |
 | --- | --- |
 | `fast-forward` | `gw fast-forward --autostash --json`, then each rebase conflict until the branch is level |
-| `ci-checks` | `gw ci-checks --json`, `--wait` to wait without polling |
+| `ci-checks` | `gw check ci --json`, `--wait` to wait without polling |
 | `describe-pr` | checks a review's title and body against its diff, and edits them |
 | `prune` | `gw prune --json` and `gw branch status --json`, then the removals approved |
 | `ship-it` | ships branches or numbered reviews through CI and merge, then syncs the head checkout. `--update=merge` selects `gw update` and `gw push --ff-only`. Repositories whose `.releasetools.yaml` sets `release_tag_by: user` use the installed `release:tag` for exact version tags on confirmed merge SHAs. |
-| `preflight` | `gw preflight --json`, then, after asking, installs the current client's permission rules in the user's own configuration. It writes no repository file: a project install conflicts with the user's |
+| `preflight` | `gw check config --json`, then, after asking, installs the current client's permission rules in the user's own configuration. It writes no repository file: a project install conflicts with the user's |
 
 `describe-pr` and `ship-it` share `describe-pr/format.md`: the
 review's title and body are the squash commit's subject and body, so one set
@@ -563,8 +563,8 @@ when eight threads are asking at once.
 `gw sync` fetches every remote with `--prune --tags --no-prune-tags`, the
 default first, updates the default remote's HEAD and queries the forge for
 every local branch tip on eight threads. Every other command but
-`gw version`, `gw list`, `gw ci-checks`, `gw ci-retry`, `gw merge`, `gw stack-link`,
-`gw preflight`, `gw fast-forward`, `gw update`, `gw push`, help and completion runs the
+`gw version`, `gw list`, `gw check ci`, `gw ci-retry`, `gw merge`, `gw stack-link`,
+`gw check config`, `gw fast-forward`, `gw update`, `gw push`, help and completion runs the
 same `sync.run` first when
 `sync.due` says so: the default remote's refs time is null or at least
 `WORKTREES_SYNC_TTL` seconds old, 300 by default. The forge time is not read,
@@ -583,7 +583,7 @@ reaches stdout, so `cd $(gw add x)` and `jq` never see it. A TTL that is not
 whole seconds is a usage error at exit 2.
 
 `WORKTREES_OFFLINE`, when non-empty, turns sync off everywhere: nothing syncs
-first, and `gw sync`, `gw push` and `gw ci-checks` refuse at exit 3. Every notice that would end
+first, and `gw sync`, `gw push` and `gw check ci` refuse at exit 3. Every notice that would end
 `Run: gw sync` goes through `sync.hint`, which leaves that off offline,
 since it names a command that refuses there.
 
@@ -603,7 +603,7 @@ the rewritten copy, with a compare-and-swap `git update-ref`. `enqueued` is queu
 the same command; their rules admit `gw merge` without general `gh api`
 writes. [Merge](docs/commands/merge.md) describes the result and refusals.
 
-`gw ci-checks` reads one review and its checks from the forge each time it
+`gw check ci` reads one review and its checks from the forge each time it
 runs and writes nothing, the sync cache included. It never syncs first: its
 answer comes from the forge, not from local evidence.
 
@@ -690,7 +690,7 @@ when it exists, and without one the check runs only where `.gitmodules`
 exists. The store outlives a deleted `.gitmodules`, which is also when
 `submodule status` itself fails with "no submodule mapping found".
 
-`gw ci-checks` takes GitHub's review and checks from one `gh pr view` with
+`gw check ci` takes GitHub's review and checks from one `gh pr view` with
 `statusCheckRollup` and `commits`. Commit messages and checks describe the
 same `headSha`. `pr.trailers` holds each trailer once, in commit order,
 oldest first, parsed with `git interpret-trailers --parse`. An incomplete

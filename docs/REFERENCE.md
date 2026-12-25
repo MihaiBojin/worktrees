@@ -18,11 +18,11 @@ output streams. [The README](../README.md) covers installation and a tour.
 | `gw fast-forward`, `gw ff` | `gwff` | [fast-forward](commands/fast-forward.md) |
 | `gw update` | | [update](commands/update.md) |
 | `gw push` | `gwpu` | [push](commands/push.md) |
-| `gw ci-checks`, `gw ci` | | [ci-checks](commands/ci-checks.md) |
+| `gw check ci` | | [check ci](commands/check-ci.md) |
 | `gw ci-retry` | | [ci-retry](commands/ci-retry.md) |
 | `gw merge` | | [merge](commands/merge.md) |
 | `gw stack-link` | | [stack-link](commands/stack-link.md) |
-| `gw preflight` | | [preflight](commands/preflight.md) |
+| `gw check config` | | [check config](commands/check-config.md) |
 | `gw version`, `gw v` | | [below](#commands) |
 | `gw branch create` | `gwbc` | [branch create](commands/branch-create.md) |
 | `gw branch status` | `gwbs` | [branch status](commands/branch-status.md) |
@@ -616,7 +616,7 @@ hold whatever `WORKTREES_SYNC_TTL` says, so a longer TTL lets the age
 warning print before the next sync is due.
 
 Every command except `gw sync`, `gw version`, `gw list`, `gw fast-forward`,
-`gw push`, `gw update`, `gw ci-checks`, `gw ci-retry`, `gw merge`, `gw stack-link`, `gw preflight`, help and completion runs sync first when one is due: the default remote's
+`gw push`, `gw update`, `gw check ci`, `gw ci-retry`, `gw merge`, `gw stack-link`, `gw check config`, help and completion runs sync first when one is due: the default remote's
 refs time is null, or at least `WORKTREES_SYNC_TTL` seconds old. The TTL is 300 when the variable is unset or
 empty, takes whole seconds with `0` meaning every command, and anything else
 is a usage error at exit 2. The forge time is not read. Without a default
@@ -675,11 +675,11 @@ outcome records `worktree_removed`, `branch_removed`, `retained`, `dropped`,
 `skipped`, `failed` and `destination`, along with its path and branch. `gw
 branch prune` reports `removed`, `failed`, `verdicts` and `outcomes`.
 
-`gw ci-checks --json` reports a fresh forge snapshot. `pr` has
+`gw check ci --json` reports a fresh forge snapshot. `pr` has
 `number`, `url`, `state`, `draft`, `headSha`, `headRef`, `baseRef`,
 `repository`, `source`, `mergeable`, `mergeStateStatus` and `trailers`.
 `trailers` is an ordered list of unique commit trailers, or null when the
-complete list is unavailable. [CI checks](commands/ci-checks.md) describes
+complete list is unavailable. [CI checks](commands/check-ci.md) describes
 its limits. `checksState` is `passed`, `failed`, `pending`, `blocked` or
 `unknown`, and `stale: true`
 forces `unknown`. Each of `checks` has `name`, `workflow`, `state`, `bucket`
@@ -699,11 +699,11 @@ verbose fails before mutation. The commands accept these output flags:
 | `gw sync`, `gw prune`, `gw remove`, `gw branch prune`, `gw add`, `gw branch create`, `gw fast-forward`, `gw push` | yes | yes |
 | `gw branch status` | yes | no |
 | `gw list`, `gw select-main` | no | no |
-| `gw ci-checks` | no | yes |
+| `gw check ci` | no | yes |
 | `gw ci-retry` | no | yes |
 | `gw merge` | no | yes |
 | `gw stack-link` | no | yes |
-| `gw preflight` | no | yes |
+| `gw check config` | no | yes |
 
 ## Migration
 
@@ -720,6 +720,8 @@ verbose fails before mutation. The commands accept these output flags:
 | `gwr --force`, `gwr -f` | `gw remove --keep-branch` |
 | `--no-fetch`, `--no-forge`, `--force-refresh`, refresh `-f` | `WORKTREES_OFFLINE=1` to stay offline; `gw sync` to refresh now |
 | `gw ls`, `gw NAME` | `gw list`, `gw list NAME` |
+| `gw ci-checks`, `gw ci` | `gw check ci` |
+| `gw preflight` | `gw check config` |
 | `gwh`, `gw help`, `gw h` | `gw --help` or `gw -h` |
 | a `--json` listing as an array, `.[]` | `gw list --json` object, `.worktrees[]` |
 

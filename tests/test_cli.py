@@ -804,12 +804,12 @@ def test_a_shorthand_names_the_command_it_stands_for(
     assert cli._CANONICAL[spelling] == canonical
 
 
-@pytest.mark.parametrize("path", ["branch", *(path for path, _ in cli.command_rows())])
+@pytest.mark.parametrize("path", [*cli._GROUPS, *(p for p, _ in cli.command_rows())])
 def test_every_command_says_what_it_does_in_its_help(world, path: str) -> None:
     """One or two sentences above the flags, from the row `gw --help` reads,
     so no command answers -h with its flags alone."""
     words = path.split()
-    command = cli._BRANCH_COMMANDS[words[1]] if len(words) > 1 else cli._COMMANDS[path]
+    command = (cli._GROUPS[words[0]] if len(words) > 1 else cli._COMMANDS)[words[-1]]
     sentences = re.findall(r"[^.]+\.(?:\s|$)", command.description)
     assert 1 <= len(sentences) <= 2, command.description
     assert "".join(sentences) == command.description

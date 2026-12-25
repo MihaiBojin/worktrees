@@ -25,7 +25,7 @@ is the pull request's body without the
 `🤖 Generated with` footer line, a bare `https://claude.ai/code/session_...`
 line and the `<details><summary>Auto-resolution</summary>` block, keeping
 any `release-note` block, followed by each of `pr.trailers` from
-[`gw ci-checks`](ci-checks.md) that the body does not already hold. A pull
+[`gw check ci`](check-ci.md) that the body does not already hold. A pull
 request whose `pr.trailers` is null needs an explicit `--body-file`: its
 commit list was incomplete, so gw refuses to build its body.
 
@@ -37,7 +37,7 @@ the outcome as data. `-v` prints the forge calls. It refuses under
 
 ## Checks before submission
 
-The command reads the pull request, its CI through `gw ci-checks`'s
+The command reads the pull request, its CI through `gw check ci`'s
 snapshot, and, in a native stack, the ordered stack-members endpoint. It
 refuses missing or inconsistent membership.
 
@@ -72,7 +72,7 @@ merged into as asked. A read that fails refuses.
 
 Once the stack settles, a named head different from `--match-head-commit`
 returns `head-moved` at exit 4 with the new SHA in `sha`. Nothing is
-submitted. Run `gw ci-checks NUMBER --wait --json`, require that SHA and
+submitted. Run `gw check ci NUMBER --wait --json`, require that SHA and
 passed checks in a fresh snapshot, and rebuild the message with its
 non-null `pr.trailers` before retrying. The ship-it skill retries once per
 pull request and stops on a second movement.
@@ -101,7 +101,7 @@ GitHub builds each lower member's squash message from the repository's
 from the subject and body the command sends, which reach the named pull
 request only. When a merge carries lower members and those settings are not
 `PR_TITLE` and `PR_BODY`, the command warns that their squash commits will
-use GitHub's default message. `gw preflight` checks those settings, as
+use GitHub's default message. `gw check config` checks those settings, as
 its `squash-defaults` check, and prints the `gh api` command that sets
 them.
 

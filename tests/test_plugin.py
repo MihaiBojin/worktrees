@@ -438,7 +438,7 @@ def test_ship_it_preapproves_publishing_alone() -> None:
         "gw update --continue --json",
         "gw push --ff-only --json",
         "gw push --tag release/v1 --json",
-        "gw ci-checks 41 --wait --json",
+        "gw check ci 41 --wait --json",
         "git add -- README",
         "git commit -m subject",
         "gw fast-forward --continue --json",
@@ -1025,8 +1025,8 @@ def test_codex_preflight_reads_rules_without_executing_them(tmp_path) -> None:
 
 def test_preflight_reads_its_checks_alone() -> None:
     tools = _tools(PREFLIGHT / "SKILL.md")
-    assert _covers(tools, "gw preflight --json")
-    for refused in ("gw preflight --json; gw sync", "gh api -X PATCH repos/o/r"):
+    assert _covers(tools, "gw check config --json")
+    for refused in ("gw check config --json; gw sync", "gh api -X PATCH repos/o/r"):
         assert not _covers(tools, refused), refused
 
 
@@ -1150,14 +1150,14 @@ def test_ci_projection_keeps_the_failures_and_the_head(world, network) -> None:
         }
     )
     proc = subprocess.run(
-        argv("gw ci-checks", "42", "--json"),
+        argv("gw check ci", "42", "--json"),
         cwd=world.repo,
         env=network.env(),
         capture_output=True,
         text=True,
     )
     assert proc.returncode == 0, proc.stderr
-    flags, program = _skill_filter("ci-checks", "gw ci-checks 42 --json")
+    flags, program = _skill_filter("ci-checks", "gw check ci 42 --json")
     out = json.loads(_run_jq(flags, program, proc.stdout))
     raw = json.loads(proc.stdout)
     assert out["pr"] == {

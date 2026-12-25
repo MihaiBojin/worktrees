@@ -1158,7 +1158,7 @@ def _review_number(text: str) -> int:
     return int(text)
 
 
-def _add_ci_flags(p: argparse.ArgumentParser) -> None:
+def _add_check_ci_flags(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "number",
         nargs="?",
@@ -1477,12 +1477,12 @@ _BUCKET_INK = {
 }
 
 
-def run_ci(args: argparse.Namespace) -> int:
+def run_check_ci(args: argparse.Namespace) -> int:
     from . import ci, sync
     from .git import options
 
     if sync.offline():
-        raise Refused(f"gw ci-checks reads the forge, and {sync.OFFLINE} is set")
+        raise Refused(f"gw check ci reads the forge, and {sync.OFFLINE} is set")
     options.verbose = args.verbose
 
     def reader() -> dict:
@@ -1500,7 +1500,7 @@ def run_ci(args: argparse.Namespace) -> int:
         return 1
 
     if snapshot["stale"]:
-        _warn("the review changed while it was read; run gw ci-checks again")
+        _warn("the review changed while it was read; run gw check ci again")
     elif args.wait and snapshot["checksState"] == "pending":
         _warn("checks are still running after 30 minutes")
     if args.json:
@@ -1532,22 +1532,22 @@ def run_ci(args: argparse.Namespace) -> int:
     return 0
 
 
-def _add_preflight_flags(p: argparse.ArgumentParser) -> None:
+def _add_check_config_flags(p: argparse.ArgumentParser) -> None:
     p.add_argument("--json", action="store_true", help="every check as data")
     p.add_argument(
         "-v", "--verbose", action="store_true", help="print every forge command"
     )
 
 
-def run_preflight(args: argparse.Namespace) -> int:
-    from . import preflight
+def run_check_config(args: argparse.Namespace) -> int:
+    from . import check_config
     from . import repo as R
     from .git import options
 
     options.verbose = args.verbose
     if not R.toplevel().value:
-        raise Refused("gw preflight checks a repository; run it inside one")
-    checks = preflight.run(plugin_state())
+        raise Refused("gw check config checks a repository; run it inside one")
+    checks = check_config.run(plugin_state())
     if args.json:
         print(_json({"checks": checks}))
     else:
@@ -1555,13 +1555,13 @@ def run_preflight(args: argparse.Namespace) -> int:
             text = f"{check['name']}: {check['detail']}"
             if check["fix"]:
                 text += f"\n{check['fix']}"
-            if check["status"] == preflight.OK:
+            if check["status"] == check_config.OK:
                 _err(render.note(text))
-            elif check["status"] == preflight.SKIPPED:
+            elif check["status"] == check_config.SKIPPED:
                 _err(render.warn(text))
             else:
                 _err(render.fail(text))
-    return 0 if preflight.passed(checks) else 1
+    return 0 if check_config.passed(checks) else 1
 
 
 # --------------------------------------------------------------------------
@@ -2165,8 +2165,8 @@ def _complete_worktrees(include_main: bool) -> int:
     return 0
 
 
-def _complete_branch_commands() -> int:
-    for name, command in _BRANCH_COMMANDS.items():
+def _complete_group(group: str) -> int:
+    for name, command in _GROUPS[group].items():
         print(f"{name}\t{command.about}")
     return 0
 
@@ -2191,8 +2191,8 @@ def _fast_complete(words: list[str]) -> int | None:
     answer: Callable[[], int]
     if command in ("list", "remove") and not rest:
         answer = functools.partial(_complete_worktrees, include_main=command == "list")
-    elif command == "branch" and not rest:
-        answer = _complete_branch_commands
+    elif command in _GROUPS and not rest:
+        answer = functools.partial(_complete_group, command)
     elif command == "branch" and rest in (["status"], ["prune"]):
         answer = _complete_branches
     else:
@@ -2247,15 +2247,15 @@ def _add_branch_delete_flags(p: argparse.ArgumentParser) -> None:
     delete_flags(p)
 
 
-def _add_branch_flags(p: argparse.ArgumentParser) -> None:
+def _add_group_flags(group: str, p: argparse.ArgumentParser) -> None:
     p.add_argument("--complete", action="store_true", help=argparse.SUPPRESS)
-    subs = p.add_subparsers(dest="branch_command")
-    for name, command in _BRANCH_COMMANDS.items():
+    subs = p.add_subparsers(dest="subcommand")
+    for name, command in _GROUPS[group].items():
         child = subs.add_parser(
             name,
             help=command.about,
             description=command.description,
-            epilog=_shortcuts_epilog(f"branch {name}", command),
+            epilog=_shortcuts_epilog(f"{group} {name}", command),
         )
         if command.flags:
             command.flags(child)
@@ -2273,15 +2273,19 @@ def run_branch_delete(args: argparse.Namespace) -> int:
     return delete(args)
 
 
-def run_branch(args: argparse.Namespace) -> int:
-    if args.branch_command:
-        return _BRANCH_COMMANDS[args.branch_command].run(args)
+def _run_group(group: str, args: argparse.Namespace) -> int:
+    if args.subcommand:
+        return _GROUPS[group][args.subcommand].run(args)
     if args.complete:
-        return _complete_branch_commands()
-    p = _parser(args.prog, _COMMANDS["branch"].description)
-    _add_branch_flags(p)
+        return _complete_group(group)
+    p = _parser(args.prog, _COMMANDS[group].description)
+    _add_group_flags(group, p)
     p.print_help()
     return 0
+
+
+run_branch = functools.partial(_run_group, "branch")
+run_check = functools.partial(_run_group, "check")
 
 
 class _Command:
@@ -2367,6 +2371,31 @@ _BRANCH_COMMANDS: dict[str, _Command] = {
     ),
 }
 
+_CHECK_COMMANDS: dict[str, _Command] = {
+    "ci": _Command(
+        run_check_ci,
+        _add_check_ci_flags,
+        "a pull request's checks, read from the forge",
+        "Read one pull or merge request and its checks from GitHub or GitLab, "
+        "without syncing first or changing anything. It exits 0 whenever it "
+        "read a snapshot, failing checks included.",
+        usage="[NUMBER]",
+    ),
+    "config": _Command(
+        run_check_config,
+        _add_check_config_flags,
+        "gw's sign-in, GitHub and plugin settings",
+        "Check that the forge's CLI is signed in, that GitHub squashes with "
+        "each pull request's title and body, that your Claude Code and Codex "
+        "settings enable the agent plugin, and that the shell "
+        "plugin is this release. It changes nothing, never syncs first, and "
+        "exits 1 when a check that ran is not ok.",
+    ),
+}
+
+# The commands whose first word picks one of several.
+_GROUPS = {"branch": _BRANCH_COMMANDS, "check": _CHECK_COMMANDS}
+
 
 _COMMANDS: dict[str, _Command] = {
     "sync": _Command(
@@ -2380,7 +2409,7 @@ _COMMANDS: dict[str, _Command] = {
     ),
     "branch": _Command(
         run_branch,
-        _add_branch_flags,
+        functools.partial(_add_group_flags, "branch"),
         "create, assess and delete local branches",
         "Start a branch off the head ref, or assess and delete local branches "
         "no worktree has checked out.",
@@ -2479,15 +2508,12 @@ _COMMANDS: dict[str, _Command] = {
         "Tag publication preserves existing remote tags.",
         shortcuts={"gwpu": ""},
     ),
-    "ci-checks": _Command(
-        run_ci,
-        _add_ci_flags,
-        "a pull request's checks, read from the forge",
-        "Read one pull or merge request and its checks from GitHub or GitLab, "
-        "without syncing first or changing anything. It exits 0 whenever it "
-        "read a snapshot, failing checks included.",
-        usage="[NUMBER]",
-        aliases=("ci",),
+    "check": _Command(
+        run_check,
+        functools.partial(_add_group_flags, "check"),
+        "read a pull request's CI, or gw's own configuration",
+        "Read the CI checks of a pull request, or whether gw and its agent "
+        "plugin are configured. Neither changes anything.",
     ),
     "ci-retry": _Command(
         run_ci_retry,
@@ -2519,16 +2545,6 @@ _COMMANDS: dict[str, _Command] = {
         "and change nothing.",
         usage="NUMBER NUMBER ...",
     ),
-    "preflight": _Command(
-        run_preflight,
-        _add_preflight_flags,
-        "check gw and its agent plugin are set up here",
-        "Check that the forge's CLI is signed in, that GitHub squashes with "
-        "each pull request's title and body, that your Claude Code and Codex "
-        "settings enable the agent plugin, and that the shell "
-        "plugin is this release. It changes nothing, never syncs first, and "
-        "exits 1 when a check that ran is not ok.",
-    ),
     "version": _Command(
         run_version,
         None,
@@ -2543,8 +2559,12 @@ _COMMANDS: dict[str, _Command] = {
 def command_rows() -> list[tuple[str, _Command]]:
     """Every executable command with its full subcommand path."""
     return [
-        (name, command) for name, command in _COMMANDS.items() if name != "branch"
-    ] + [(f"branch {name}", command) for name, command in _BRANCH_COMMANDS.items()]
+        (name, command) for name, command in _COMMANDS.items() if name not in _GROUPS
+    ] + [
+        (f"{group} {name}", command)
+        for group, commands in _GROUPS.items()
+        for name, command in commands.items()
+    ]
 
 
 def _canonical() -> dict[str, str]:
@@ -2721,8 +2741,8 @@ def _dispatch(p: argparse.ArgumentParser, argv: list[str]) -> int:
     args.prog = f"{p.prog} {args.command}"
     # The command as typed, for a refusal that ends with the same run offline.
     args.typed = shlex.join([p.prog, *argv])
-    if getattr(args, "branch_command", None):
-        args.prog += f" {args.branch_command}"
+    if getattr(args, "subcommand", None):
+        args.prog += f" {args.subcommand}"
     run = _COMMANDS[_CANONICAL[args.command]].run
     try:
         if getattr(args, "quiet", False) and getattr(args, "verbose", False):
@@ -2745,13 +2765,13 @@ def _dispatch(p: argparse.ArgumentParser, argv: list[str]) -> int:
         if run is run_prune and args.only and args.yes:
             raise _Stop("--only cannot be combined with --yes", 2)
         # Forge commands read live evidence and do not sync local refs first.
-        live = (run_ci, run_ci_retry, run_merge, run_stack_link, run_preflight)
+        live = (run_check, run_ci_retry, run_merge, run_stack_link)
         if (
             run not in (run_version, run_sync, *live)
             and not getattr(args, "explain", False)
             and not getattr(args, "complete", False)
             and not (hasattr(args, "name") and not args.name)
-            and not (run is run_branch and not getattr(args, "branch_command", None))
+            and not (run is run_branch and not getattr(args, "subcommand", None))
         ):
             from . import repo as R
             from .git import options
@@ -2761,7 +2781,7 @@ def _dispatch(p: argparse.ArgumentParser, argv: list[str]) -> int:
             # list reads only the worktree records, which no fetch changes, so
             # it neither syncs first nor says how fresh the evidence is. branch
             # create syncs itself, since it asks its question during the sync.
-            creates = run is run_branch and args.branch_command == "create"
+            creates = run is run_branch and args.subcommand == "create"
             # push fetches the default remote itself, whatever the TTL.
             first = run not in (run_list, run_push, run_update) and not creates
             if first and R.toplevel().value:

@@ -1,13 +1,13 @@
-# Preflight
+# Configuration checks
 
-`gw preflight` checks whether gw is set up in the repository it runs in, and
+`gw check config` checks whether gw is set up in the repository it runs in, and
 whether your Claude Code and Codex enable the agent plugin. It reads; it
 writes no file, no ref and no forge setting, and it never syncs first. Run it
-once in each repository.
+in each repository, and again when its GitHub settings or your plugins change.
 
 ```console
-gw preflight          # one line a check, with its fix
-gw preflight --json   # every check as data
+gw check config          # one line a check, with its fix
+gw check config --json   # every check as data
 ```
 
 Each check has a status: `ok`, `missing`, `wrong` or `skipped`. A check that
@@ -71,7 +71,7 @@ allow rule cannot override them. Restart Codex after installation.
 ## Shell plugin
 
 The fish and zsh plugins export `WORKTREES_PLUGIN_VERSION`. The check
-answers for the shell `gw preflight` runs in, as `gw version` does: an
+answers for the shell `gw check config` runs in, as `gw version` does: an
 agent's shell inherits the variable from the shell that started its client.
 
 ## JSON

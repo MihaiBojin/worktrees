@@ -18,6 +18,16 @@ not in here, whatever it cost to build.
 A release closes with a `### Choices` section when a decision in it is worth
 the reader's time: what was chosen, and what the alternative failed to do.
 
+## 0.23.0 - 2026-12-25
+
+### Changed
+
+`gw check` groups the commands that only read. `gw check ci` replaces `gw ci-checks`, and `gw check config` replaces `gw preflight`; flags, output and exit codes are the same. `gw check` alone lists both. The permission rules in the plugin allow `gw check` instead of `gw ci-checks`: run `/worktrees:preflight` to add the rule.
+
+### Removed
+
+`gw ci-checks`, `gw ci` and `gw preflight`. Update `gw` and the agent plugin together: an older plugin's `ship-it` calls `gw ci-checks`. The `/worktrees:ci-checks` and `/worktrees:preflight` skills keep their names.
+
 ## 0.22.0 - 2026-12-24
 
 ### Changed

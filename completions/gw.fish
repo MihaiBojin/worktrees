@@ -13,6 +13,12 @@ function __worktrees_on_branch
     test "$tokens[2]" = branch; and test "$tokens[3]" = "$argv[1]"
 end
 
+# `__worktrees_on_check ci` holds on `gw check ci ...`.
+function __worktrees_on_check
+    set -l tokens (commandline -opc)
+    test "$tokens[2]" = check; and test "$tokens[3]" = "$argv[1]"
+end
+
 complete -c gw -f
 complete -c gw -n 'test (count (commandline -opc)) -eq 1' -a '(command gw --complete)'
 complete -c gw -n 'test (count (commandline -opc)) -eq 1' -s h -l help -d 'show the help and exit'
@@ -87,10 +93,13 @@ complete -c gw -n '__worktrees_on push' -s v -l verbose -d 'print every git comm
 complete -c gw -n '__worktrees_on push' -l explain -d 'print every git command and exit'
 complete -c gw -n '__worktrees_on push' -s h -l help -d 'show the help and exit'
 
-complete -c gw -n '__worktrees_on ci-checks ci' -l json -d 'the snapshot as data'
-complete -c gw -n '__worktrees_on ci-checks ci' -l wait -d 'read again until no check is running'
-complete -c gw -n '__worktrees_on ci-checks ci' -s v -l verbose -d 'print every forge command'
-complete -c gw -n '__worktrees_on ci-checks ci' -s h -l help -d 'show the help and exit'
+complete -c gw -n '__worktrees_on check; and test (count (commandline -opc)) -eq 2' -a '(command gw check --complete)'
+complete -c gw -n '__worktrees_on check; and test (count (commandline -opc)) -eq 2' -s h -l help -d 'show the help and exit'
+
+complete -c gw -n '__worktrees_on_check ci' -l json -d 'the snapshot as data'
+complete -c gw -n '__worktrees_on_check ci' -l wait -d 'read again until no check is running'
+complete -c gw -n '__worktrees_on_check ci' -s v -l verbose -d 'print every forge command'
+complete -c gw -n '__worktrees_on_check ci' -s h -l help -d 'show the help and exit'
 
 complete -c gw -n '__worktrees_on ci-retry' -l commit -x -d 'watch one workflow on this commit'
 complete -c gw -n '__worktrees_on ci-retry' -l workflow -x -d 'the workflow file name'
@@ -111,9 +120,9 @@ complete -c gw -n '__worktrees_on stack-link' -l json -d 'the stack as data'
 complete -c gw -n '__worktrees_on stack-link' -s v -l verbose -d 'print every forge command'
 complete -c gw -n '__worktrees_on stack-link' -s h -l help -d 'show the help and exit'
 
-complete -c gw -n '__worktrees_on preflight' -l json -d 'every check as data'
-complete -c gw -n '__worktrees_on preflight' -s v -l verbose -d 'print every forge command'
-complete -c gw -n '__worktrees_on preflight' -s h -l help -d 'show the help and exit'
+complete -c gw -n '__worktrees_on_check config' -l json -d 'every check as data'
+complete -c gw -n '__worktrees_on_check config' -s v -l verbose -d 'print every forge command'
+complete -c gw -n '__worktrees_on_check config' -s h -l help -d 'show the help and exit'
 
 complete -c gw -n '__worktrees_on branch; and test (count (commandline -opc)) -eq 2' -a '(command gw branch --complete)'
 complete -c gw -n '__worktrees_on branch; and test (count (commandline -opc)) -eq 2' -s h -l help -d 'show the help and exit'

@@ -1006,7 +1006,7 @@ def test_squash_settings_other_than_title_and_body_are_a_warning(
     proc = run(world, github)
     assert proc.returncode == 0, proc.stderr
     assert "squash commits of #6 will use GitHub's default message" in proc.stderr
-    assert "gw preflight" in proc.stderr
+    assert "gw check config" in proc.stderr
     assert len(json.loads(proc.stdout)["warnings"]) == 1
 
 

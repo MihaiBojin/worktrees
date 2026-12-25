@@ -1,4 +1,4 @@
-"""`gw preflight` reads each part of a repository's setup and changes none.
+"""`gw check config` reads each part of a repository's setup and changes none.
 
 The forge is the stand-in from conftest: `WT_AUTH_CODE` answers
 `gh auth status` and `$api` answers `gh api`. Nothing reaches the network.
@@ -12,7 +12,7 @@ import pytest
 from test_branches import cli
 from test_sync import origin
 
-from worktrees import __version__, preflight
+from worktrees import __version__, check_config
 
 REPO = "repos/owner/repo"
 SQUASHED = {
@@ -42,7 +42,7 @@ def _env(network, **extra: str) -> dict[str, str]:
 
 
 def _run(world, env, code: int) -> dict[str, dict]:
-    proc = cli(world, "preflight", "--json", env=env)
+    proc = cli(world, "check", "config", "--json", env=env)
     assert proc.returncode == code, proc.stderr
     out = json.loads(proc.stdout)
     assert {"head", "lastSync"} <= set(out)
@@ -77,7 +77,7 @@ def test_it_never_syncs_first_and_reads_the_repository_once(world, github) -> No
 
 def test_each_check_prints_one_line_and_its_fix(world, github) -> None:
     github.answer({"$api": {REPO: {**SQUASHED, "squash_merge_commit_title": "x"}}})
-    proc = cli(world, "preflight", env=_env(github))
+    proc = cli(world, "check", "config", env=_env(github))
     assert proc.returncode == 1, proc.stderr
     assert not proc.stdout
     lines = proc.stderr.splitlines()
@@ -154,7 +154,7 @@ def test_a_cli_not_installed_is_missing(world, monkeypatch) -> None:
     origin(world)
     monkeypatch.chdir(world.repo)
     monkeypatch.setattr(branch_forge, "available", lambda tool: False)
-    check, target = preflight._forge_cli()
+    check, target = check_config._forge_cli()
     assert check["status"] == "missing"
     assert check["fix"] == "install gh: https://cli.github.com"
     assert target == ("gh", "github.com", "owner/repo")
@@ -278,7 +278,7 @@ def test_outside_a_repository_it_refuses(world, network, tmp_path) -> None:
     outside = tmp_path / "outside"
     outside.mkdir()
     proc = subprocess.run(
-        argv("gw", "preflight"),
+        argv("gw", "check", "config"),
         cwd=outside,
         env=_env(network),
         capture_output=True,

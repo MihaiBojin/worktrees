@@ -6,7 +6,7 @@ description: >
   account.
 disable-model-invocation: true
 allowed-tools:
-  - Bash(gw preflight --json)
+  - Bash(gw check config --json)
   - Bash(jq:*)
   - Bash(mktemp)
   - Bash(diff -u:*)
@@ -16,7 +16,7 @@ allowed-tools:
 
 # Set up gw and this plugin
 
-`gw preflight --json` checks a repository: the forge's CLI, GitHub's squash
+`gw check config --json` checks a repository: the forge's CLI, GitHub's squash
 defaults, whether the user's Claude Code and Codex enable the plugin, and the
 shell plugin's release. This skill reports what it finds and writes the
 permission rules, after asking.
@@ -43,7 +43,7 @@ out in every command, since nothing carries from one command to the next.
 ## 1. Check
 
 ```sh
-gw preflight --json
+gw check config --json
 ```
 
 Report every check in `checks`: its `name`, `status` and `detail`, and its
@@ -58,7 +58,7 @@ These fixes are the user's to run, never this skill's:
 - `forge-cli`: print the `gh auth login` or `glab auth login` command in
   `fix` for the user to run with `!`. A shell without the network, such as
   Codex's sandbox, fails this check too, so ask the user to run
-  `gw preflight` in their own shell first.
+  `gw check config` in their own shell first.
 - `squash-defaults`: print the `gh api -X PATCH` command in `fix` for the
   user to run with `!`. It changes the repository's settings on GitHub.
   With it, GitHub writes each pull request's title and body as its squash
@@ -68,7 +68,7 @@ These fixes are the user's to run, never this skill's:
 
 `shell-plugin` reads the variable the fish or zsh plugin exports. This
 session's shell inherits it from the shell that started the client, or has
-none, so say that `gw preflight` in the user's own shell answers for that
+none, so say that `gw check config` in the user's own shell answers for that
 shell.
 
 ## 2. Which file
@@ -187,6 +187,6 @@ the rules.
 
 ## 8. Report
 
-Run `gw preflight --json` again and report each check that changed. Name
+Run `gw check config --json` again and report each check that changed. Name
 the file this run wrote and the lines it gained. Repeat the commands from
 step 1 that are still the user's to run.
