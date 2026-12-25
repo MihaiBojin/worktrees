@@ -109,7 +109,7 @@ complete -c gw -n '__worktrees_on ci-retry' -l json -d 'the answer as data'
 complete -c gw -n '__worktrees_on ci-retry' -s v -l verbose -d 'print every forge command'
 complete -c gw -n '__worktrees_on ci-retry' -s h -l help -d 'show the help and exit'
 
-complete -c gw -n '__worktrees_on merge' -l match-head-commit -x -d 'the head commit whose CI passed'
+complete -c gw -n '__worktrees_on merge' -l match-head-commit -x -d 'refuse unless NUMBER is still at this head commit'
 complete -c gw -n '__worktrees_on merge' -l subject -x -d 'the merge commit subject'
 complete -c gw -n '__worktrees_on merge' -l body-file -r -d 'read the merge commit body from FILE'
 complete -c gw -n '__worktrees_on merge' -l json -d 'the merge outcome as data'

@@ -1276,7 +1276,7 @@ def _add_merge_flags(p: argparse.ArgumentParser) -> None:
         "--match-head-commit",
         type=_head_sha,
         metavar="SHA",
-        help="the head commit whose CI passed; required with one NUMBER",
+        help="refuse unless NUMBER is still at this head commit",
     )
     p.add_argument("--subject", help="the merge commit subject, with one NUMBER")
     p.add_argument(
@@ -1308,8 +1308,6 @@ def run_merge(args: argparse.Namespace) -> int:
             "with several, gw reads each head and builds each message",
             2,
         )
-    if len(numbers) == 1 and args.match_head_commit is None:
-        raise _Stop("--match-head-commit is required with one NUMBER", 2)
     body = None
     if args.body_file is not None:
         try:
@@ -1320,8 +1318,9 @@ def run_merge(args: argparse.Namespace) -> int:
         raise Refused(f"gw merge uses the forge, and {sync.OFFLINE} is set")
     options.verbose = args.verbose
     if len(numbers) == 1:
-        result = pr_merge.merge(numbers[0], args.match_head_commit, args.subject, body)
-        results = [{"number": numbers[0], "head": args.match_head_commit, **result}]
+        head = args.match_head_commit or pr_merge.head(numbers[0])
+        result = pr_merge.merge(numbers[0], head, args.subject, body)
+        results = [{"number": numbers[0], "head": head, **result}]
     else:
         results = pr_merge.ship(numbers)
     for each in results:

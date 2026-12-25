@@ -557,8 +557,8 @@ def test_ship_it_fetches_a_fork_review_at_its_checked_head(world, ref) -> None:
 
 def test_ship_it_takes_trailers_from_ci_without_fetching() -> None:
     body = SHIP_IT.read_text().split("---", 2)[-1]
-    start = body.index("Use the review's title as the subject")
-    trailers = body[start : body.index("For one review, write", start)]
+    start = body.index("For GitHub, `gw merge` builds the squash message")
+    trailers = body[start : body.index("Merge one review:", start)]
     assert "pr.trailers" in trailers
     assert not re.search(r"\bgit (fetch|merge-base)\b|\bawk\b|BASE_SHA", trailers)
 

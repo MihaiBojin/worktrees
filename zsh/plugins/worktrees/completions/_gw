@@ -137,7 +137,7 @@ __worktrees_ci-retry() {
 
 __worktrees_merge() {
     _arguments -s \
-        '--match-head-commit[the head commit whose CI passed]:sha:' \
+        '--match-head-commit[refuse unless NUMBER is still at this head commit]:sha:' \
         '--subject[the merge commit subject]:subject:' \
         '--body-file[read the merge commit body from FILE]:file:_files' \
         '--json[the merge outcome as data]' \

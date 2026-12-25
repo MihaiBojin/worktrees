@@ -6,11 +6,14 @@ stack merges with every open pull request below it, in one call. The
 repository comes from the default remote; `GH_REPO` does not redirect it.
 
 ```console
+gw merge 42 --json
 gw merge 42 --match-head-commit FULL_SHA --subject 'Fix parser (#42)' --body-file message.txt --json
 gw merge 41 42 43 --json
 ```
 
-With one `NUMBER`, `--match-head-commit` is required. An omitted
+With one `NUMBER`, `--match-head-commit` refuses a pull request whose head
+is no longer the commit you reviewed. Without it, gw merges the head it
+reads, after the same checks. An omitted
 `--subject` or `--body-file` uses the corresponding field gw builds below.
 An explicit subject is used as given, including its `(#NUMBER)` suffix.
 `--body-file` reads UTF-8 text unchanged, including trailing newlines;
@@ -70,10 +73,11 @@ the branch's checkout, which moves the base and pushes the branch. A base
 that has moved on since its merge, or that no pull request merged, is
 merged into as asked. A read that fails refuses.
 
-Once the stack settles, a named head different from `--match-head-commit`
-returns `head-moved` at exit 4 with the new SHA in `sha`. Nothing is
+Once the stack settles, a head different from `--match-head-commit`, or
+from the one gw read first without that flag, returns `head-moved` at exit
+4 with the new SHA in `sha`. Nothing is
 submitted. Run `gw check ci NUMBER --wait --json`, require that SHA and
-passed checks in a fresh snapshot, and rebuild the message with its
+passed checks in a fresh snapshot, and rebuild any `--body-file` with its
 non-null `pr.trailers` before retrying. The ship-it skill retries once per
 pull request and stops on a second movement.
 

@@ -496,22 +496,19 @@ ambiguous declaration needs the impact command of release 0.19.0 or later. A con
 invalid policy, failed impact check or uncertain release impact blocks
 submission. A held review stops at the prepared merge command.
 
-Use the review's title as the subject, followed by ` (#NUMBER)`, as GitHub
-would have written it. The body is the review body, without lines that only
-make sense on a review page, such as a `Generated with` footer, the
-auto-resolution block, a `## Review guide` section, screenshots or task
-lists. Keep any `release-note`
-block. Append the strings from that snapshot's `pr.trailers` in order,
-once each, copying their full values rather than retyping them. Preserve
-trailers already in the review body without duplicating them.
+For GitHub, `gw merge` builds the squash message: the title followed by
+` (#NUMBER)`, then the review body without its `Generated with` footer and
+auto-resolution block, keeping any `release-note` block, then each of
+`pr.trailers` the body lacks. When the body holds another part that only
+makes sense on a review page, such as a `## Review guide` section,
+screenshots or task lists, write the body without that part and with the
+trailers to a file with the Write tool, and add `--body-file FILE`.
 
-For one review, write the subject and body in your reply, under the
-review's URL, then write the message file with the Write tool. For GitHub,
-FILE contains the body. For GitLab, FILE contains the subject, a blank line
-and the body. Merge:
+For GitLab, write FILE by those same rules: the subject, a blank line and
+the body, copying each trailer's full value once. Merge one review:
 
 ```sh
-gw merge NUMBER --subject 'SUBJECT' --body-file FILE --match-head-commit HEAD_SHA --json
+gw merge NUMBER --match-head-commit HEAD_SHA --json
 glab mr merge NUMBER --squash --squash-message "$(cat FILE)" --sha HEAD_SHA --auto-merge=false
 ```
 
@@ -523,8 +520,7 @@ gw merge NUMBER_1 NUMBER_2 NUMBER_3 --json
 ```
 
 It takes no `--subject`, `--body-file` or `--match-head-commit`: `gw merge`
-reads each head and its CI, and builds each message by the rules above from
-the title, the body and `pr.trailers`. A native stack takes one merge call
+reads each head and its CI, and builds each message. A native stack takes one merge call
 on its highest member named, which merges every open member below it; GitHub
 builds those members' messages from the repository's squash settings, and
 `gw merge` warns when those are not the title and body. One call on the top
@@ -540,7 +536,7 @@ A host timeout leaves the merge outcome uncertain; read the PR before any
 further attempt, as below.
 
 `HEAD_SHA` is the `pr.headSha` CI passed on. A changed head needs fresh CI
-and a rebuilt message before another merge attempt. Never add
+before another merge attempt. Never add
 `--admin`, `--auto` or `--delete-branch`. glab sets auto-merge by default
 while a pipeline runs, which `--auto-merge=false` turns off.
 
@@ -568,7 +564,7 @@ with its head, base, merge state and checks. Report both.
 | `enqueued` | Report queued and leave dependent reviews waiting. |
 | `pending` | Report the request UUID and that the merge may still complete. Leave dependent reviews waiting. |
 | `failed` | Report `message` and leave dependent reviews waiting. |
-| `head-moved` | Repeat CI for `sha` and rebuild the message from its trailers as below; retry once for this PR. |
+| `head-moved` | Repeat CI for `sha` as below; retry once for this PR. |
 | `refused` | Several numbers only: report `message`, and leave this review and the ones after it waiting. |
 
 Exit 0 covers `merged` and `enqueued`; it alone does not prove a merge.
@@ -592,8 +588,8 @@ Require `pr.headSha` to equal `NEW_SHA`, `checksState` to be `passed` or
 `checks` to be empty, `stale` to be false and `pr.trailers` to be non-null. A different head is
 another movement: stop and report it. Repeat steps 8 and 9 using that
 completed wait as step 9's fresh snapshot, including its merge-state check.
-Rebuild the message with that snapshot's `pr.trailers`, then call `gw merge`
-with `NEW_SHA`; with several numbers, make one call naming this review and
+Then call `gw merge` with `NEW_SHA`, rebuilding any body file from that
+snapshot's `pr.trailers`; with several numbers, make one call naming this review and
 the ones after it, and `gw merge` reads the new head itself. A second
 `head-moved` for this PR is a stop: report its new SHA and leave dependent
 reviews waiting.
@@ -626,14 +622,14 @@ queued or uncertain review waiting. Never substitute the source branch's
 SHA or resubmit a merge on an uncertain answer. Collect every other
 confirmed receipt even if this review still has none.
 
-With `--hold-merge`, do not merge. Make a file that outlives this session
-with `mktemp -t ship-it.XXXXXX` and write its platform-specific contents as
-above with the Write tool. Print the subject, the body and the one command
-that merges with them. With several GitHub reviews, print the one
-`gw merge NUMBER_1 NUMBER_2 --json` command that merges them all instead,
-with no file.
-Print the command with every value written out, the file's path included.
-A changed head requires fresh CI and a rebuilt message. In Claude Code,
+With `--hold-merge`, do not merge. Print the one command that merges:
+`gw merge NUMBER --match-head-commit HEAD_SHA --json` for a GitHub review,
+or `gw merge NUMBER_1 NUMBER_2 --json` for several. When the merge needs a
+message file, make one that outlives this session with
+`mktemp -t ship-it.XXXXXX`, write it as above with the Write tool, and print
+its contents too.
+Print the command with every value written out, any file's path included.
+A changed head requires fresh CI. In Claude Code,
 `!` before the command runs it in the session. The user may run it, change
 it, or merge another way.
 
