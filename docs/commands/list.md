@@ -45,7 +45,7 @@ The STATUS column says what is not zero, or the branch's state when all is.
 | `no upstream` | nothing to commit, and the branch follows no remote branch; a repository without a default remote reads `clean` |
 | `upstream gone` | nothing to commit, and the upstream's remote-tracking ref is deleted |
 | `detached` | nothing to commit, and no branch is checked out |
-| `locked` | `git status` is not run in a locked worktree |
+| `locked` | the worktree is locked, as Claude Code locks each one it opens; its status follows, as in `locked, 3 modified` |
 | `missing` | the checkout is gone, so there is nothing to read |
 | `unreadable` | git failed in it; `statusError` in `--json` has the reason |
 | `#41 open` | the pull or merge request the last sync found for the branch at this commit: `open`, `closed` or `merged` |

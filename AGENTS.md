@@ -378,8 +378,9 @@ and the picker draws before any has answered: each answer puts a byte on a
 pipe that `pick._keys` waits on beside the keyboard, and the list is redrawn.
 They are not a pool, whose exit joins every thread, so ctrl-c or a pick would
 wait for the slowest `git status`. A list that cannot be redrawn, `--table`
-and `--json` wait for every answer behind the spinner. A locked worktree and
-one whose checkout is gone run no `git status`. The request comes from the
+and `--json` wait for every answer behind the spinner. A worktree whose checkout
+or `.git` is gone runs no `git status`; a locked one does, and git never calls
+it prunable, so `_known` looks for its `.git`. The request comes from the
 sync cache, when it names the commit the branch stands on, and the processes
 from `occupants.standing_in`; nothing is fetched.
 

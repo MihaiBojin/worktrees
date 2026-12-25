@@ -75,8 +75,14 @@ def test_each_status_says_what_is_not_zero(world) -> None:
     world.git("checkout", "--quiet", "--detach", at=world.worktree("detached"))
     world.worktree("local")
     held = world.worktree("held")
-    (held / "README").write_text("not read")
+    (held / "README").write_text("edited")
     world.git("worktree", "lock", str(held))
+    world.git("worktree", "lock", str(world.worktree("idle")))
+    # Inside the main checkout, whose status git would give for it.
+    lost = world.repo / "lost" / "repo"
+    world.git("worktree", "add", "--quiet", "-b", "lost", str(lost))
+    world.git("worktree", "lock", str(lost))
+    (lost / ".git").unlink()
     shutil.rmtree(world.worktree("missing"))
     # Its directory is there and its `.git` is not.
     (world.worktree("unlinked") / ".git").unlink()
@@ -93,7 +99,9 @@ def test_each_status_says_what_is_not_zero(world) -> None:
         "gone": "upstream gone",
         "detached": "detached",
         "local": "no upstream",
-        "held": "locked",
+        "held": "locked, 1 modified",
+        "idle": "locked, no upstream",
+        "lost": "locked, missing",
         "missing": "missing",
         "unlinked": "missing",
         "merging": "merge in progress",
@@ -103,12 +111,13 @@ def test_each_status_says_what_is_not_zero(world) -> None:
     fields = ("dirty", "changed", "untracked", "upstream", "ahead", "behind")
     assert {
         name: tuple(data[name][f] for f in (*fields, "operation"))
-        for name in ("edited", "apart", "gone", "held", "merging")
+        for name in ("edited", "apart", "gone", "held", "lost", "merging")
     } == {
         "edited": (True, 1, 1, "", None, None, ""),
         "apart": (False, 0, 0, "origin/apart", 1, 1, ""),
         "gone": (False, 0, 0, "origin/gone", None, None, ""),
-        "held": (None,) * 7,
+        "held": (True, 1, 0, "", None, None, ""),
+        "lost": (None,) * 7,
         "merging": (False, 0, 0, "", None, None, "merge"),
     }
     assert data["level"]["statusError"] is None
