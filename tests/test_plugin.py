@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import argv, env_for
+from conftest import argv, env_for, online
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "plugin"
@@ -482,6 +482,56 @@ def test_ship_it_preapproves_publishing_alone() -> None:
         "gh stack link parent child --open",
     ):
         assert not _covers(tools, refused), refused
+
+
+def test_ship_it_lands_a_change_without_a_review(world) -> None:
+    """The direct route's own commands, in order: a branch cannot exempt
+    itself, and the checkout holding the head branch publishes the commit."""
+    body = SHIP_IT.read_text()
+    start = body.index("## Straight to the head branch")
+    section = body[start : body.index("\n## 1. ", start)]
+    main = world.repo
+    world.git("init", "--quiet", "--bare", str(world.root / "upstream.git"))
+    world.git("remote", "add", "origin", str(world.root / "upstream.git"))
+    world.git("push", "--quiet", "origin", "main")
+    world.git("fetch", "--quiet", "origin")
+    world.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+    world.git("config", "worktrees.pushHead", "true")
+    old = world.git("rev-parse", "origin/main", at=main)
+    linked = world.worktree("topic")
+    exempt = "conventions:\n  except: [merge-by-pull-request]\n"
+    new = world.commit(".releasetools.yaml", exempt, at=linked)
+
+    def run(prefix: str) -> subprocess.CompletedProcess[str]:
+        command = next(
+            line.strip()
+            for line in section.splitlines()
+            if line.strip().startswith(prefix)
+        )
+        for name, value in {
+            "REMOTE/HEAD_BRANCH": "origin/main",
+            "'PATH'": shlex.quote(str(main)),
+            "'NEW'": new,
+            "gw push": shlex.join(argv("gw push")),
+        }.items():
+            command = command.replace(name, value)
+        return subprocess.run(
+            ["sh", "-c", command],
+            cwd=linked,
+            env=online(world),
+            capture_output=True,
+            text=True,
+        )
+
+    assert run("git config").stdout == "true\n"
+    assert run("git show").returncode == 128
+    assert world.git("rev-parse", "HEAD", at=main) == old
+    merged = run("cd 'PATH' && git merge")
+    assert merged.returncode == 0, merged.stderr
+    pushed = run("cd 'PATH' && gw push")
+    assert pushed.returncode == 0, pushed.stderr
+    assert json.loads(pushed.stdout)["pushed"] == new
+    assert run("git show").stdout == exempt
 
 
 def test_ship_it_never_writes_a_flag_that_bypasses_or_forces() -> None:
