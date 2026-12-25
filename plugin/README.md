@@ -10,7 +10,7 @@ reaches for one on its own when a task matches its description, except
 | `fast-forward` | brings this branch level with the head branch, through each rebase conflict |
 | `ci-checks` | reads a pull request's checks as JSON, and waits for them |
 | `describe-pr` | checks a pull request's title and body against its diff, and fixes them |
-| `ship-it` | commits, pushes, opens the pull request, fixes CI and merges, unassisted, for this checkout or the branches it is given; or ships the open pull requests it is given |
+| `ship-it` | commits, pushes, opens the pull request, fixes CI and merges, unassisted, for this checkout or the branches it is given; or ships the open pull requests it is given. Pushes to the head branch where the repository uses no pull requests |
 | `prune` | removes the worktrees and branches the CLI proves finished, after asking |
 | `preflight` | reports what `gw check config` finds, and adds the permission rules `ship-it` needs, after asking |
 
@@ -144,6 +144,19 @@ its description, a release note through `release:write` when the release
 plugin is installed, the CI fixes, and the merge. With `--update=merge`,
 `gw update` brings in the review target and `gw push --ff-only` publishes
 without rewriting branch history.
+
+It pushes to the head branch, with no pull request, when both of these are
+set:
+
+| setting | where |
+| --- | --- |
+| `worktrees.pushHead` is `true` | the clone's git config |
+| `merge-by-pull-request` is under `conventions.except` | `.releasetools.yaml` on the remote head branch |
+
+It runs the repository's own checks first, since no CI has seen the commits,
+then fast-forwards the head branch, runs `gw push` and reports the CI runs the
+push started. `--hold-merge` stops before the fast-forward. Pull requests
+named by number still merge as pull requests.
 
 After a merge it deletes the local branches it merged, through
 `gw branch prune`, and leaves the worktree on a detached HEAD at the head

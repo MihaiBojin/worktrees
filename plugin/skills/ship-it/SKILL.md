@@ -6,7 +6,8 @@ description: >
   bring the branch level with the head branch, push and open the review.
   With branch names, the same for each branch, switching this worktree to
   each in turn. With numbers, those open reviews, a stack bottom first. Then fix
-  failing CI, merge, and report what was fixed. Use when the user asks to
+  failing CI, merge, and report what was fixed. In a repository that uses no
+  pull requests, push to the head branch instead. Use when the user asks to
   ship, merge or land a change, a branch or a pull request. With
   --hold-merge, stop before the merge and print the command that makes it.
 argument-hint: "[NUMBER | BRANCH ...] [--hold-merge] [--update=merge]"
@@ -27,6 +28,9 @@ allowed-tools:
   - Bash(git log:*)
   - Bash(git show:*)
   - Bash(git rev-parse:*)
+  - Bash(git rev-list:*)
+  - Bash(git config --type=bool --get worktrees.pushHead)
+  - Bash(git merge --ff-only:*)
   - Bash(git switch --create:*)
   - Bash(git switch --no-guess:*)
   - Bash(git add --:*)
@@ -39,6 +43,7 @@ allowed-tools:
   - Bash(gh pr edit:*)
   - Bash(gw stack-link:*)
   - Bash(gw merge:*)
+  - Bash(gh run list:*)
   - Bash(gh run view:*)
   - Bash(gh run rerun:*)
   - Bash(glab mr view:*)
@@ -70,8 +75,11 @@ when the user explicitly requires updates that preserve branch history.
 The user invoking this skill approves every step below for what it ships.
 For this checkout's change, that is the branch, the commits, the pushes,
 the review and its description, the CI fixes and the merge, and the same
-for each named branch. For each named review, it is the fixes pushed to its
-branch, its description and its merge. In a repository whose
+for each named branch. In a repository that publishes [straight to the
+head branch](#straight-to-the-head-branch), it is the fast-forward push of
+that branch instead of the review and its merge. For each named review, it
+is the fixes pushed to its branch, its description and its merge.
+In a repository whose
 `.releasetools.yaml` sets `release_tag_by: user` under `release:`,
 shipping includes exact signed version tags
 for the confirmed release commits this run lands. Older missing releases and
@@ -159,6 +167,91 @@ otherwise. `gw merge` refuses it and stops there. Switch to its branch as a
 moves the base to the head branch, drops the merged commits and pushes the
 branch; then read the review again, take it from step 7, and make one
 `gw merge` call for it and the reviews after it.
+
+## Straight to the head branch
+
+Named reviews skip this section. For this checkout's change or a named
+branch, read two settings before step 1:
+
+```sh
+gw sync
+git config --type=bool --get worktrees.pushHead
+git show 'refs/remotes/REMOTE/HEAD_BRANCH:.releasetools.yaml'
+```
+
+`REMOTE` and `HEAD_BRANCH` come from `head.ref` in `gw list --json`. The
+first setting is `true` when `gw push` should publish the head branch from
+this clone. The second is `merge-by-pull-request` in the
+`conventions.except` list, which says the repository uses no pull requests.
+Read it from that remote ref and never from the working tree or the branch,
+so a change cannot exempt itself. A missing file or key means it is not set.
+
+| `pushHead` | exception | route |
+| --- | --- | --- |
+| true | set | the steps below |
+| not true | set | a review, from step 1; name `git config --local worktrees.pushHead true` in the outcome and leave running it to the user |
+| any | not set | a review, from step 1 |
+
+A branch that already has an open review, and a user who asks for a
+review, take the review too. Never use the steps below to get past a
+refused review or merge.
+
+1. On the head branch, skip step 1 of the review route: run
+   `gw fast-forward --autostash --json`, then commit there as step 2 does.
+   When the head branch holds commits its remote does not, leave out the
+   `gw fast-forward`. Those commits are part of what the push publishes, so
+   name them in the outcome. On any other branch, run steps 2 and 3.
+2. When the agent has the `release:write` skill, run it without a review
+   and commit the changelog entry it writes. Its note has no pull request
+   to go in, so give it in the outcome.
+3. Run every check the repository documents, on the committed tree. No CI
+   has seen these commits, so a check that fails or cannot run is a blocker
+   until it is fixed. Fix it as [fixing a failure](#fixing-a-failure) says.
+4. Do step 9's version check, with the remote head branch's commit as
+   `TARGET_SHA` and the commit to push as `HEAD_SHA`. What blocks a merge
+   there blocks the push here.
+5. Record both of those SHAs in full, as `OLD` and `NEW`. With
+   `--hold-merge`, stop and print the commands that are left.
+6. On another branch, fast-forward the head branch in the checkout that
+   holds it, whose `PATH` step 10's lookup prints. With a null `path`, run
+   `git switch --no-guess 'HEAD_BRANCH'` here and use this checkout:
+
+   ```sh
+   cd 'PATH' && git merge --ff-only 'NEW'
+   ```
+
+   First check there that `git rev-parse HEAD` prints `OLD`. Any other
+   commit is work or a sync this run did not check: stop and report it. So
+   is a merge git refuses. When Claude Code refuses git outside the
+   worktree `EnterWorktree` opened, leave with `ExitWorktree` and `keep`,
+   then run it again.
+7. Push from that checkout:
+
+   ```sh
+   cd 'PATH' && gw push --json
+   ```
+
+   The change has landed when it exits 0 and `pushed` is `NEW`. A refusal
+   or a rejection is a blocker: report it, and that `HEAD_BRANCH` in `PATH`
+   is ahead of its remote. Never retry with `--replace` or `git push`.
+8. On GitHub, read the runs the push started, a minute later when there are
+   none yet. No run after that means the repository has no CI for a push:
+
+   ```sh
+   gh run list --commit 'NEW' --json databaseId,name,status,conclusion,url
+   ```
+
+   Read them again until all are finished. A failed run does not undo the
+   push: report it with its URL, and ship a fix only as a new commit through
+   these steps. Elsewhere, say that CI on the pushed commit was not read.
+9. Go to step 10. Delete the branch it landed from as if a review had
+   merged it. The receipts for publication are the pushed commits, oldest
+   first, from `git rev-list --reverse --first-parent 'OLD..NEW'`, and need
+   no forge readback.
+
+Lead the outcome with the commits pushed and the branch they landed on.
+Several named branches go through these steps one at a time, a branch
+before the ones that build on it.
 
 ## 1. A branch of its own
 

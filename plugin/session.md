@@ -17,7 +17,8 @@ The worktrees plugin hands every session these rules when it starts.
 - When a change the user decided on is implemented and its tests and checks
   pass, ship it without being asked: `/worktrees:ship-it` commits it on its
   own branch, pushes it, opens the pull request, fixes CI and merges it once
-  it is ready.
+  it is ready. In a repository that uses no pull requests, it pushes to the
+  head branch instead.
 - Check that no other session is working here before editing, and again
   whenever changes appear that this session did not make. The worktree is
   in use when `git status --short` shows changes this session did not make

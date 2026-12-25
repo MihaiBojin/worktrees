@@ -241,7 +241,8 @@ Tag publication reads remote refs without fetching them.
 `git config --local worktrees.pushHead true` permits `gw push` on the head
 branch for a repository that publishes directly. Head pushes require a
 fast-forward and refuse `--replace`. The setting defaults to false and is
-shared by the repository's linked worktrees.
+shared by the repository's linked worktrees. The plugin's `ship-it` skill
+[needs a second setting](plugin/README.md#ship-it) before it pushes there.
 
 Set `WORKTREES_OFFLINE=1` to prevent network access. Local assessment and
 navigation still work; commands that require the network refuse. See
