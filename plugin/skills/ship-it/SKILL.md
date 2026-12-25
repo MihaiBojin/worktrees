@@ -75,8 +75,10 @@ branch, its description and its merge. In a repository whose
 `.releasetools.yaml` sets `release_tag_by: user` under `release:`,
 shipping includes exact signed version tags
 for the confirmed release commits this run lands. Older missing releases and
-floating tags need separate authorization. The invocation approves no other branch or review, no removal, no
-admin bypass, no deleted branch, no disabled check. Do not ask for routine
+floating tags need separate authorization. The invocation approves deleting the local
+branches this run merges, as step 10 does. It approves no other branch or
+review, no removed worktree, no admin bypass, no deleted remote branch, no
+disabled check. Do not ask for routine
 steps. Where a skill this one follows would ask the user, take the safe
 default below or stop and report.
 
@@ -651,9 +653,34 @@ A null `path` means no checkout holds it, and nothing needs moving. Else
 follow [the fast-forward skill](../fast-forward/SKILL.md) in that
 checkout, with `(cd 'PATH' && gw sync && gw fast-forward --json)`. On the head
 branch it only fast-forwards. If the branch is ahead of the remote, report the
-refusal and leave the branch where it is. Run branch or worktree cleanup only
-when the user requests it. This worktree stays on the last branch it shipped.
-`gw branch create` starts the next piece of work here.
+refusal and leave the branch where it is.
+
+Then delete the local branches this run merged and no other: the
+`pr.headRef` of each review with a full merge SHA in the record. When this
+worktree stands on one of them, leave it first. In the main checkout, switch
+to the head branch as [which change](#which-change) says. In any other:
+
+```sh
+git switch --no-guess --detach 'refs/remotes/REMOTE/HEAD_BRANCH'
+```
+
+Uncommitted files come along. When git refuses because one would be
+overwritten, stay on the branch and leave it out of the next command:
+
+```sh
+gw branch prune 'BRANCH_1' 'BRANCH_2' --yes --json
+```
+
+It deletes a branch only when its commits are proved merged, and prints the
+command that restores it. Exit 3 means it kept at least one, such as a branch
+checked out in another worktree: name each kept branch and its `why` in the
+outcome, and leave it. `no local branch` is nothing to do. Never add
+`--delete`, and never delete one another way. No bundled permission rule
+covers this command, so the client may ask; when it is refused, report the
+branches left.
+
+The worktree stays, for reuse: `gw branch create NAME` starts the next piece
+of work in it. Remove a worktree only when the user asks.
 
 When step 1 started the branch on a head branch that held commits of its
 own, and step 4 pushed it, put the head branch back where its remote is,

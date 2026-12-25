@@ -268,7 +268,7 @@ assumes a plugin root or a checkout at a known path.
 | `ci-checks` | `gw check ci --json`, `--wait` to wait without polling |
 | `describe-pr` | checks a review's title and body against its diff, and edits them |
 | `prune` | `gw prune --json` and `gw branch status --json`, then the removals approved |
-| `ship-it` | ships branches or numbered reviews through CI and merge, then syncs the head checkout. `--update=merge` selects `gw update` and `gw push --ff-only`. Repositories whose `.releasetools.yaml` sets `release_tag_by: user` use the installed `release:tag` for exact version tags on confirmed merge SHAs. |
+| `ship-it` | ships branches or numbered reviews through CI and merge, syncs the head checkout, then deletes the local branches it merged. `--update=merge` selects `gw update` and `gw push --ff-only`. Repositories whose `.releasetools.yaml` sets `release_tag_by: user` use the installed `release:tag` for exact version tags on confirmed merge SHAs. |
 | `preflight` | `gw check config --json`, then, after asking, installs the current client's permission rules in the user's own configuration. It writes no repository file: a project install conflicts with the user's |
 
 `describe-pr` and `ship-it` share `describe-pr/format.md`: the
