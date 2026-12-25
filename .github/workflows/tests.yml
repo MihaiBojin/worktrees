@@ -97,11 +97,45 @@ jobs:
       - name: Run integration tests
         run: uv run --no-sync pytest tests -q -m integration
 
+  # A push from a Mac runs the macOS job's tests in its pre-push hook,
+  # scripts/macos-pre-push.bash, which gives the pushed commit the status
+  # macos-local. This job waits 90 seconds for that status, since the hook
+  # posts it only after the push lands.
+  macos-local:
+    name: Find a local macOS run
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      statuses: read
+    outputs:
+      passed: ${{ steps.find.outputs.passed }}
+    steps:
+      - name: Wait for the status macos-local
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          for _ in $(seq 18); do
+            state="$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/statuses" \
+              --jq 'map(select(.context == "macos-local"))[0].state // ""' || true)"
+            if [ "$state" = success ]; then
+              echo passed=true >>"$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo passed=false >>"$GITHUB_OUTPUT"
+
   # `occupants.py` reads the running processes from /proc on Linux and from
   # libproc on macOS, so the Linux jobs above never run the macOS reading.
-  # The shell tests stay with those jobs, which install fish and zsh.
+  # The shell tests stay with those jobs, which install fish and zsh. A pull
+  # request commit that passed these tests on a Mac skips this job; a push to
+  # main always runs it.
   macos:
     name: Process listing (macos-26)
+    needs: macos-local
+    if: ${{ !cancelled() && needs.macos-local.outputs.passed != 'true' }}
     runs-on: macos-26
     steps:
       - name: Checkout code
