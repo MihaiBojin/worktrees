@@ -1,3 +1,8 @@
+# `pre-commit install` installs both hooks. The hooks without a stage run at
+# commit only, and the macOS tests run at push.
+default_install_hook_types: [pre-commit, pre-push]
+default_stages: [pre-commit]
+
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
@@ -33,3 +38,13 @@ repos:
     rev: v0.10.0
     hooks:
       - id: keep-sorted
+
+  - repo: local
+    hooks:
+      - id: macos-local
+        name: macOS process listing tests
+        entry: scripts/macos-pre-push.bash
+        language: system
+        stages: [pre-push]
+        pass_filenames: false
+        always_run: true

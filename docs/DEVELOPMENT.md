@@ -16,12 +16,20 @@ core; `-n0` runs them in one process, which `-x` and `--pdb` need.
 
 `uv sync --all-extras --locked` is what CI runs, so a stale `uv.lock` fails
 there rather than resolving something the lock never described.
-`pre-commit install` writes the git hook, so the same checks run at `git
+`pre-commit install` writes the git hooks, so the same checks run at `git
 commit` rather than only at CI. Do it once per clone:
 
 ```console
 uv run --no-sync pre-commit install
 ```
+
+On macOS the pre-push hook also runs `tests/test_assessment.py`, the tests
+of CI's macOS job, in about 30 seconds, and a failure stops the push. When
+the checkout is the pushed commit with nothing changed, the hook gives that
+commit the status `macos-local` once the push lands. A pull request's run
+waits up to 90 seconds for that status and skips its macOS job when it finds
+it, since GitHub's macOS runners are often scarce. A push to `main` always
+runs the job.
 
 Without it, `pre-commit run --all-files` is the only thing that runs them,
 and it reads `git ls-files`: a file that is new and not yet staged is
