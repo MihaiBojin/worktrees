@@ -1,6 +1,6 @@
 # CI checks
 
-`gw ci-checks [NUMBER] --json` reads one GitHub pull request or GitLab merge
+`gw check ci [NUMBER] --json` reads one GitHub pull request or GitLab merge
 request and its checks. Without a number it reads the current branch's
 review. It changes no refs or sync cache. `--wait` reads until checks settle,
 up to 30 minutes; run it in the background where the host supports that.

@@ -12,7 +12,7 @@ reaches for one on its own when a task matches its description, except
 | `describe-pr` | checks a pull request's title and body against its diff, and fixes them |
 | `ship-it` | commits, pushes, opens the pull request, fixes CI and merges, unassisted, for this checkout or the branches it is given; or ships the open pull requests it is given |
 | `prune` | removes the worktrees and branches the CLI proves finished, after asking |
-| `preflight` | reports what `gw preflight` finds, and adds the permission rules `ship-it` needs, after asking |
+| `preflight` | reports what `gw check config` finds, and adds the permission rules `ship-it` needs, after asking |
 
 ## A session and its worktree
 
@@ -109,14 +109,14 @@ and the sandbox has no network and a read-only `.git`. Neither client lets a
 plugin grant more, so [the rules ship-it needs](skills/ship-it/rights.md)
 go in your own Claude Code settings or Codex rules, once. `ship-it` checks
 for them before it starts and names any that are missing.
-`/worktrees:preflight` runs `gw preflight --json`, reports every check, and adds
+`/worktrees:preflight` runs `gw check config --json`, reports every check, and adds
 the missing rules to `~/.claude/settings.json` or to your Codex rules, after
 asking. It writes no file in the repository.
 
 ## CI
 
-`gw ci-checks --json` prints one snapshot: the review's identity, every check with
-its link, and one `checksState`. `gw ci-checks --wait` returns once no check is
+`gw check ci --json` prints one snapshot: the review's identity, every check with
+its link, and one `checksState`. `gw check ci --wait` returns once no check is
 running, so an agent waiting on CI reads one result rather than one per
 poll. For a failing check the skill reads only the failing part of that
 job's log.
@@ -165,7 +165,7 @@ on its branch in this worktree. A pull request
 stacked on one that did not merge in the same run is not merged.
 
 It always squashes on GitHub and GitLab, keeping GitHub's ` (#NN)` subject
-and the commit trailers from `gw ci-checks`'s `pr.trailers`. Null trailers
+and the commit trailers from `gw check ci`'s `pr.trailers`. Null trailers
 stop the merge. GitHub merges use `gw merge`, which merges a native stack, or
 several pull requests, in one command. A `head-moved` result requires fresh CI on
 that SHA and a message rebuilt from that snapshot's trailers before one

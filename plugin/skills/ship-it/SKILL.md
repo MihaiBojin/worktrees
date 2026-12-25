@@ -17,7 +17,7 @@ allowed-tools:
   - Bash(gw fast-forward:*)
   - Bash(gw update --json)
   - Bash(gw update --continue --json)
-  - Bash(gw ci-checks:*)
+  - Bash(gw check:*)
   - Bash(gw ci-retry:*)
   - Bash(jq:*)
   - Bash(mktemp:*)
@@ -330,7 +330,7 @@ note is optional, and organising it is the user's.
 ## 7. CI
 
 ```sh
-gw ci-checks NUMBER --json
+gw check ci NUMBER --json
 ```
 
 [The ci-checks skill](../ci-checks/SKILL.md) explains the snapshot. A
@@ -343,7 +343,7 @@ for this checkout's; a title or body it corrects is a row for the record.
 Then wait for CI:
 
 ```sh
-gw ci-checks NUMBER --wait --json
+gw check ci NUMBER --wait --json
 ```
 
 `passed` goes to step 8, and so does an empty `checks` list once the wait
@@ -368,7 +368,7 @@ those. Act on `state`:
 | --- | --- |
 | `failed` | a job ran and did not pass: [fix it](#fixing-a-failure) |
 | `running`, `waiting` | run the command below in the background, and go on with the next review meanwhile |
-| `passed`, `no-runs` | read `gw ci-checks NUMBER --json` again |
+| `passed`, `no-runs` | read `gw check ci NUMBER --json` again |
 | `gave-up` | 24 hours passed without a runner: a blocker, so tell the user |
 | `merged`, `closed` | that review's run ends |
 
@@ -428,7 +428,7 @@ page: the squash message leaves it out.
 
 ## 9. Merge
 
-Read `pr.mergeStateStatus` in a fresh `gw ci-checks NUMBER --json`. `CLEAN`,
+Read `pr.mergeStateStatus` in a fresh `gw check ci NUMBER --json`. `CLEAN`,
 `HAS_HOOKS` and `UNSTABLE` merge. `BLOCKED`, a required review or rule, and
 `DIRTY`, a conflict, are blockers. `BEHIND` is a base that moved: step 7's
 last row. `DRAFT` is step 7's draft. `UNKNOWN` means GitHub has not worked
@@ -531,7 +531,7 @@ builds those members' messages from the repository's squash settings, and
 of a native stack, with one number, does the same for the stack below it.
 
 Run `gw merge` in the background where the host can, as for
-`gw ci-checks --wait`, and collect its stdout, stderr and exit status when
+`gw check ci --wait`, and collect its stdout, stderr and exit status when
 it finishes. Otherwise set the host tool's timeout above 11 minutes for
 each merge call it makes, for example 15 minutes for one: each call can wait
 ten minutes for the stack and one minute for the merge operation, with forge
@@ -585,7 +585,7 @@ On the first `head-moved` for this PR, record that its one retry is in use.
 `NEW_SHA` is the result's `sha`. Return to step 7 for this PR and run:
 
 ```sh
-gw ci-checks NUMBER --wait --json
+gw check ci NUMBER --wait --json
 ```
 
 Require `pr.headSha` to equal `NEW_SHA`, `checksState` to be `passed` or

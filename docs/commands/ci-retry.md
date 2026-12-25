@@ -45,7 +45,7 @@ concurrency group.
 `--json` has `repository`, `number`, `workflow`, `sha`, `state`, `jobs`,
 `reran`, `since` and `next`. Each of `jobs` has `name`, `conclusion`,
 `noRunner`, `dependent` and `link`. `passed` covers GitHub Actions only: read
-`gw ci-checks` before a merge.
+`gw check ci` before a merge.
 
 `--wait` returns when the state is neither `running` nor `waiting`, which can
 take 24 hours. It gives up after ten reads in a row fail.

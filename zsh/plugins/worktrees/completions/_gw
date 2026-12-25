@@ -116,7 +116,7 @@ __worktrees_push() {
         '(-h --help)'{-h,--help}'[show the help and exit]'
 }
 
-__worktrees_ci-checks() {
+__worktrees_check_ci() {
     _arguments -s \
         '--json[the snapshot as data]' \
         '--wait[read again until no check is running]' \
@@ -152,7 +152,7 @@ __worktrees_stack-link() {
         '(-h --help)'{-h,--help}'[show the help and exit]'
 }
 
-__worktrees_preflight() {
+__worktrees_check_config() {
     _arguments -s \
         '--json[every check as data]' \
         '(-v --verbose)'{-v,--verbose}'[print every forge command]' \
@@ -240,11 +240,24 @@ _gw() {
                 fast-forward|ff) __worktrees_fast-forward ;;
                 update) __worktrees_update ;;
                 push) __worktrees_push ;;
-                ci-checks|ci) __worktrees_ci-checks ;;
                 ci-retry) __worktrees_ci-retry ;;
                 merge) __worktrees_merge ;;
                 stack-link) __worktrees_stack-link ;;
-                preflight) __worktrees_preflight ;;
+                check)
+                    _arguments -C \
+                        '(-h --help)'{-h,--help}'[show the help and exit]' \
+                        '1: :->action' \
+                        '*:: :->args'
+                    case $state in
+                        action) __worktrees_candidates commands 'check command' check ;;
+                        args)
+                            case $words[1] in
+                                ci) __worktrees_check_ci ;;
+                                config) __worktrees_check_config ;;
+                            esac
+                            ;;
+                    esac
+                    ;;
                 branch)
                     _arguments -C \
                         '(-h --help)'{-h,--help}'[show the help and exit]' \

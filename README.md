@@ -74,8 +74,8 @@ Run `gw --help`. With matching command and shell releases, its output
 includes:
 
 ```console
-worktrees 0.22.0: git worktree commands that refuse to lose work
-The shell plugin here is 0.22.0, the same release as these commands.
+worktrees 0.23.0: git worktree commands that refuse to lose work
+The shell plugin here is 0.23.0, the same release as these commands.
 ```
 
 Upgrade the commands and the shell plugin together. For development from a
@@ -131,11 +131,11 @@ describes its flags. The guides cover these tasks:
 | [`gw fast-forward [NAME]`](docs/commands/fast-forward.md) | Update a branch, or continue from a finished branch on a new one |
 | [`gw update`](docs/commands/update.md) | Merge the fetched review target into a clean branch |
 | [`gw push [--tag NAME]`](docs/commands/push.md) | Push a checked branch or publish one existing tag |
-| [`gw ci-checks [NUMBER]`](docs/commands/ci-checks.md) | Read or wait for checks on a GitHub pull request or GitLab merge request |
+| [`gw check ci [NUMBER]`](docs/commands/check-ci.md) | Read or wait for checks on a GitHub pull request or GitLab merge request |
 | [`gw ci-retry NUMBER`](docs/commands/ci-retry.md) | Rerun GitHub Actions jobs that no runner picked up, and wait for the answer |
 | [`gw merge NUMBER...`](docs/commands/merge.md) | Squash checked GitHub pull requests, including native stacks |
 | [`gw stack-link NUMBER NUMBER ...`](docs/commands/stack-link.md) | Link GitHub pull requests into a native stack |
-| [`gw preflight`](docs/commands/preflight.md) | Check repository and plugin setup |
+| [`gw check config`](docs/commands/check-config.md) | Check repository and plugin configuration |
 | `gw version` | Print the installed version |
 
 A shortcut such as `gwa` is a shell function that calls `gw add`. Only `gw`
@@ -301,8 +301,8 @@ worktrees and configure permissions. In repositories that set
 in confirmed merges. See the [shipping guide](plugin/README.md#ship-it).
 
 Install the plugin from the `mihaibojin` marketplace as its README
-describes, then run `gw preflight` inside each repository. The
-[preflight guide](docs/commands/preflight.md) explains each check and how
+describes, then run `gw check config` inside each repository. The
+[configuration guide](docs/commands/check-config.md) explains each check and how
 to install the current client's permission rules. The skills use the
 checkout assigned to the session.
 

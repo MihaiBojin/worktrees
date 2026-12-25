@@ -15,8 +15,8 @@ description wrong.
 
 ## Title
 
-- What the change does, in the imperative: `Add gw ci-checks`, not `Added gw ci-checks`
-  or `gw ci-checks command`.
+- What the change does, in the imperative: `Add gw check ci`, not `Added gw check ci`
+  or `gw check ci command`.
 - The history's prefix convention when it has one, such as Conventional
   Commits' `feat:`, `fix!:` or `docs(readme):`. Mark a breaking change the
   way that convention does.

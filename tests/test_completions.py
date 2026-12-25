@@ -65,7 +65,9 @@ def _fish_flags(path: str) -> set[str]:
     """The long flags gw.fish offers under `gw PATH`."""
     first, *rest = path.split()
     condition = (
-        f"'__worktrees_on_branch {rest[0]}'" if rest else f"'__worktrees_on {first}[ ']"
+        f"'__worktrees_on_{first} {rest[0]}'"
+        if rest
+        else f"'__worktrees_on {first}[ ']"
     )
     return {
         f"--{flag}"
@@ -135,6 +137,7 @@ def test_complete_lists_every_command_and_shorthand(world) -> None:
         ("list", False),
         ("remove", False),
         ("branch", False),
+        ("check", False),
         ("branch status", True),
         ("branch prune", True),
     ],

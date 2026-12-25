@@ -4,7 +4,7 @@ prefix_rule(
     justification="ship-it starts a branch",
 )
 prefix_rule(
-    pattern=["gw", ["sync", "fast-forward", "push", "ci-checks"]],
+    pattern=["gw", ["sync", "fast-forward", "push", "check"]],
     decision="allow",
     justification="ship-it fetches, rebases, pushes and reads CI",
 )

@@ -7,7 +7,7 @@
       "Bash(gw update --continue --json)",
       "Bash(gw push)",
       "Bash(gw push *)",
-      "Bash(gw ci-checks *)",
+      "Bash(gw check *)",
       "Bash(gw ci-retry *)",
       "Bash(git add -- *)",
       "Bash(git commit *)",
