@@ -28,21 +28,24 @@ class State:
         "behind",
         "changed",
         "error",
+        "locked",
+        "missing",
         "operation",
         "processes",
         "request",
-        "skipped",
         "untracked",
         "upstream",
     )
 
     def __init__(
         self,
-        skipped: str = "",
+        locked: bool = False,
+        missing: bool = False,
         request: dict | None = None,
         processes: list[dict] | None = None,
     ) -> None:
-        self.skipped = skipped  # `locked` or `missing`: git status did not run
+        self.locked = locked
+        self.missing = missing  # git status did not run
         self.request = request
         self.processes = processes
         self.changed: int | None = None
@@ -71,10 +74,12 @@ class State:
 
     def summary(self, detached: bool, remote: bool) -> str:
         """One line: what is not zero, or the branch's state when all is."""
-        parts = [self.skipped] if self.skipped else []
-        if self.error is not None:
+        parts = []
+        if self.missing:
+            parts.append("missing")
+        elif self.error is not None:
             parts.append("unreadable")
-        elif not self.skipped:
+        else:
             if self.operation:
                 parts.append(f"{self.operation} in progress")
             if self.changed:
@@ -97,6 +102,8 @@ class State:
                     parts.append("upstream gone")
                 else:
                     parts.append("clean")
+        if self.locked:
+            parts.insert(0, "locked")
         if self.request:
             parts.append(f"#{self.request['number']} {self.request['state']}")
         if self.processes:
@@ -147,7 +154,7 @@ class Reading:
         self.bell, self._ring = os.pipe()
         todo: queue.SimpleQueue[R.Worktree] = queue.SimpleQueue()
         for wt in rows:
-            if self.states[wt.path].skipped:
+            if self.states[wt.path].missing:
                 self._ready.add(wt.path)
             else:
                 todo.put(wt)
@@ -217,14 +224,15 @@ def _known(rows: Sequence[R.Worktree]) -> dict[str, State]:
                 if wt.branch and remote
                 else None
             )
+            locked = "locked" in wt.flags
             states[wt.path] = State(
-                # A prunable directory has lost its `.git`, so git would answer
-                # for whatever repository encloses it, or not at all.
-                "missing"
-                if "prunable" in wt.flags or not Path(wt.path).is_dir()
-                else "locked"
-                if "locked" in wt.flags
-                else "",
+                locked,
+                # Without its `.git`, git would answer for whatever repository
+                # encloses it, or not at all. Git calls that prunable, but
+                # never says so of a locked worktree.
+                "prunable" in wt.flags
+                or not Path(wt.path).is_dir()
+                or (locked and not Path(wt.path, ".git").exists()),
                 {
                     "number": request.number,
                     "state": request.state.lower(),
