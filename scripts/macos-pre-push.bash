@@ -8,6 +8,11 @@ set -ueo pipefail
 
 [ "$(uname -s)" = Darwin ] || exit 0
 
+# git points a hook at the repository being pushed with GIT_DIR and the like.
+# The tests build their own repositories and would write to this one instead.
+# shellcheck disable=SC2046 # one name a word
+unset $(git rev-parse --local-env-vars)
+
 uv run --all-extras --locked pytest tests/test_assessment.py -q -rs
 
 # The tests ran on the working tree, which is the pushed commit only when HEAD
