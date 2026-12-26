@@ -18,6 +18,20 @@ not in here, whatever it cost to build.
 A release closes with a `### Choices` section when a decision in it is worth
 the reader's time: what was chosen, and what the alternative failed to do.
 
+## 0.25.0 - 2026-12-26
+
+### Added
+
+`/worktrees:ship-it` pushes to the head branch instead of opening a pull request in a repository that uses none. It runs the repository's checks before the push, and reports the CI runs the push starts.
+
+### Changed
+
+**Breaking:** `gw push` publishes the head branch where `.releasetools.yaml` on the remote head branch lists `merge-by-pull-request` under `conventions.except`, and `/worktrees:ship-it` follows the same line. `worktrees.pushHead` in Git config is no longer read. Add the exception to the repository, then unset the setting in each clone.
+
+`gw list` shows git's status for a locked worktree after `locked`, as in `locked, 3 modified`, and `gw list --json` fills in its fields. Claude Code locks the worktrees it opens, so their uncommitted and unpushed work is now visible.
+
+To upgrade, follow [the upgrade file](https://github.com/MihaiBojin/worktrees/blob/main/.releasetools/mind-the-diff/0.25.0.md).
+
 ## 0.24.0 - 2026-12-25
 
 ### Added
