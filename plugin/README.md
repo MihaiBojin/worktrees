@@ -145,14 +145,9 @@ plugin is installed, the CI fixes, and the merge. With `--update=merge`,
 `gw update` brings in the review target and `gw push --ff-only` publishes
 without rewriting branch history.
 
-It pushes to the head branch, with no pull request, when both of these are
-set:
-
-| setting | where |
-| --- | --- |
-| `worktrees.pushHead` is `true` | the clone's git config |
-| `merge-by-pull-request` is under `conventions.except` | `.releasetools.yaml` on the remote head branch |
-
+It pushes to the head branch, with no pull request, when
+`.releasetools.yaml` on the remote head branch lists `merge-by-pull-request`
+under `conventions.except`, which `gw push` requires too.
 It runs the repository's own checks first, since no CI has seen the commits,
 then fast-forwards the head branch, runs `gw push` and reports the CI runs the
 push started. `--hold-merge` stops before the fast-forward. Pull requests

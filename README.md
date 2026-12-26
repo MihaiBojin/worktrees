@@ -238,11 +238,10 @@ Both refuse when a required fetch or request query fails.
 and publishes the local tag when absent. It refuses a different remote object.
 Tag publication reads remote refs without fetching them.
 
-`git config --local worktrees.pushHead true` permits `gw push` on the head
-branch for a repository that publishes directly. Head pushes require a
-fast-forward and refuse `--replace`. The setting defaults to false and is
-shared by the repository's linked worktrees. The plugin's `ship-it` skill
-[needs a second setting](plugin/README.md#ship-it) before it pushes there.
+`gw push` publishes the head branch where `.releasetools.yaml` on the remote
+head branch lists `merge-by-pull-request` under `conventions.except`. Head
+pushes require a fast-forward and refuse `--replace`. See
+[publish the head branch](docs/commands/push.md#publish-the-head-branch).
 
 Set `WORKTREES_OFFLINE=1` to prevent network access. Local assessment and
 navigation still work; commands that require the network refuse. See

@@ -26,20 +26,27 @@ The parser permits only one of `--ff-only`, `--replace` and `--tag NAME`.
 
 ## Publish the head branch
 
-`worktrees.pushHead` defaults to false. Enable it in repositories whose
-publication policy permits direct pushes to the default branch:
+`gw push` publishes the head branch, `main` or a custom default branch, in a
+repository that takes changes without a pull request. The repository says so
+by excepting the
+[merge-by-pull-request](https://github.com/releasetools/conventions/blob/main/conventions/merge-by-pull-request.md)
+convention in `.releasetools.yaml` at its root:
 
-```sh
-git config --local worktrees.pushHead true
+```yaml
+conventions:
+  except: [merge-by-pull-request]
 ```
 
-Git stores this setting in the repository's shared config, so it reaches
-its linked worktrees. `gw push` then publishes the head branch, including
-`main` or a custom default branch, with a normal fast-forward push.
+The file is read from the remote head branch's commit, as the fetch just
+found it. A copy in the working tree or in a commit not pushed yet permits
+nothing, so the exception itself first lands through a pull request or
+`git push`. It holds for every clone. The forge's branch protection still
+applies.
+
+The push is a normal fast-forward push.
 It fetches first and refuses rewritten history, even with `--replace`.
 Concurrent remote updates remain subject to Git's fast-forward check.
-Set the value to false to restore the refusal. Feature branches keep the
-checks below and their leased pushes.
+Feature branches keep the checks below and their leased pushes.
 
 ## Two checks
 
@@ -110,7 +117,8 @@ of them is merged.
 
 ## Refusals
 
-A branch push refuses the head branch unless `worktrees.pushHead` is true.
+A branch push refuses the head branch unless the remote head branch excepts
+`merge-by-pull-request`, and when it cannot read how that list is written.
 It also refuses a detached HEAD, a repository with no default remote and a
 head ref that does not resolve after the fetch.
 `WORKTREES_OFFLINE` refuses it too, as it does `gw sync`.

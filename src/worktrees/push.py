@@ -1,6 +1,7 @@
 """Push the current branch or one explicit tag to the default remote.
 
-Head pushes require `worktrees.pushHead` and a fast-forward. A feature
+The head branch is pushed as a fast-forward, and only where the remote's own
+copy of `.releasetools.yaml` excepts `merge-by-pull-request`. A feature
 branch the remote lacks is pushed with `--set-upstream`. One it has is
 pushed over its remote copy under a lease that names the commit the fetch
 just read, and only when two checks pass. The copy may hold commits the
@@ -19,10 +20,13 @@ import os
 import uuid
 from dataclasses import asdict, dataclass
 
-from . import fast_forward, merged, render, sync
+from . import fast_forward, merged, releasetools, render, sync
 from . import repo as R
 from .errors import Refused
 from .git import git
+
+# The convention a repository excepts to take changes without a pull request.
+DIRECT = "merge-by-pull-request"
 
 
 @git(
@@ -140,10 +144,14 @@ def push(
     base = _head_ref(remote, repo)
     is_head = R.ref_name(base).removeprefix(remote + "/") == branch
     if is_head:
-        if R.config_bool("worktrees.pushHead", repo=repo).value != "true":
+        # Read from the remote's commit, so local work cannot permit itself.
+        published = R.fetched_tip(remote, branch, repo)
+        if not releasetools.excepts(DIRECT, published, repo):
             raise Refused(
-                f"{render.branch(branch)} is the head branch; enable its "
-                "fast-forward pushes with git config --local worktrees.pushHead true"
+                f"{render.branch(branch)} is the head branch, and "
+                f"{releasetools.CONFIG_FILE} on {remote}/{branch} does not list "
+                f"{DIRECT} under conventions.except, so a change reaches it "
+                "through a pull request"
             )
         if replace:
             raise Refused("--replace is not allowed when pushing the head branch")

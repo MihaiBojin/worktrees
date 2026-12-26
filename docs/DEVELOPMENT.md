@@ -48,6 +48,7 @@ what to run.
 | --- | --- |
 | `src/worktrees/git.py` | the decorator, the guard, the registry |
 | `src/worktrees/repo.py` | what the repository is: worktrees, remote, head branch |
+| `src/worktrees/releasetools.py` | the conventions `.releasetools.yaml` excepts |
 | `src/worktrees/merged.py` | whether a branch's change is already upstream |
 | `src/worktrees/verdicts.py` | one verdict per worktree, and nothing that mutates |
 | `src/worktrees/prune.py` | removal snapshots, disclosures and stash cleanup |
