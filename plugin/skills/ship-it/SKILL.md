@@ -29,7 +29,6 @@ allowed-tools:
   - Bash(git show:*)
   - Bash(git rev-parse:*)
   - Bash(git rev-list:*)
-  - Bash(git config --type=bool --get worktrees.pushHead)
   - Bash(git merge --ff-only:*)
   - Bash(git switch --create:*)
   - Bash(git switch --no-guess:*)
@@ -171,26 +170,19 @@ branch; then read the review again, take it from step 7, and make one
 ## Straight to the head branch
 
 Named reviews skip this section. For this checkout's change or a named
-branch, read two settings before step 1:
+branch, read the repository's policy before step 1:
 
 ```sh
 gw sync
-git config --type=bool --get worktrees.pushHead
 git show 'refs/remotes/REMOTE/HEAD_BRANCH:.releasetools.yaml'
 ```
 
-`REMOTE` and `HEAD_BRANCH` come from `head.ref` in `gw list --json`. The
-first setting is `true` when `gw push` should publish the head branch from
-this clone. The second is `merge-by-pull-request` in the
-`conventions.except` list, which says the repository uses no pull requests.
-Read it from that remote ref and never from the working tree or the branch,
-so a change cannot exempt itself. A missing file or key means it is not set.
-
-| `pushHead` | exception | route |
-| --- | --- | --- |
-| true | set | the steps below |
-| not true | set | a review, from step 1; name `git config --local worktrees.pushHead true` in the outcome and leave running it to the user |
-| any | not set | a review, from step 1 |
+`REMOTE` and `HEAD_BRANCH` come from `head.ref` in `gw list --json`.
+`merge-by-pull-request` in the `conventions.except` list says the repository
+uses no pull requests: take the steps below. Without it, or without the
+file, the change goes through a review, from step 1. Read the list from that
+remote ref, as `gw push` does, and never from the working tree or the
+branch, so a change cannot exempt itself.
 
 A branch that already has an open review, and a user who asks for a
 review, take the review too. Never use the steps below to get past a

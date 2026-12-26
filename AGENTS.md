@@ -178,9 +178,10 @@ merge it started so `--continue` can finish it after a conflict. The head branch
 uses `gw fast-forward`. [Update](docs/commands/update.md) describes the refusals.
 
 `gw push --ff-only` fetches and requires the remote tip to be an ancestor
-of the branch, then makes a normal push. `worktrees.pushHead=true` in Git
-config permits this fast-forward behavior on the head branch, with no
-`--replace`; the setting defaults to false. The default `gw push` fetches the
+of the branch, then makes a normal push. The head branch takes this
+fast-forward push, with no `--replace`, only where `.releasetools.yaml` at the
+remote head branch's fetched commit excepts `merge-by-pull-request`;
+`releasetools.py` reads that list and refuses a spelling it cannot read. The default `gw push` fetches the
 default remote on every run and pushes the branch checked out: `--set-upstream` when the remote lacks it, otherwise
 `--force-with-lease=refs/heads/BRANCH:SHA` on the sha the fetch read.
 Two checks come first. `push.only_there` lists the remote copy's commits

@@ -486,7 +486,8 @@ def test_ship_it_preapproves_publishing_alone() -> None:
 
 def test_ship_it_lands_a_change_without_a_review(world) -> None:
     """The direct route's own commands, in order: a branch cannot exempt
-    itself, and the checkout holding the head branch publishes the commit."""
+    itself, and the checkout holding the head branch publishes the commit once
+    the remote has the exception."""
     body = SHIP_IT.read_text()
     start = body.index("## Straight to the head branch")
     section = body[start : body.index("\n## 1. ", start)]
@@ -496,8 +497,7 @@ def test_ship_it_lands_a_change_without_a_review(world) -> None:
     world.git("push", "--quiet", "origin", "main")
     world.git("fetch", "--quiet", "origin")
     world.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
-    world.git("config", "worktrees.pushHead", "true")
-    old = world.git("rev-parse", "origin/main", at=main)
+    old = world.git("rev-parse", "origin/main")
     linked = world.worktree("topic")
     exempt = "conventions:\n  except: [merge-by-pull-request]\n"
     new = world.commit(".releasetools.yaml", exempt, at=linked)
@@ -523,15 +523,19 @@ def test_ship_it_lands_a_change_without_a_review(world) -> None:
             text=True,
         )
 
-    assert run("git config").stdout == "true\n"
     assert run("git show").returncode == 128
     assert world.git("rev-parse", "HEAD", at=main) == old
+    merged = run("cd 'PATH' && git merge")
+    assert merged.returncode == 0, merged.stderr
+    assert run("cd 'PATH' && gw push").returncode == 3
+    world.git("push", "--quiet", "origin", "main")
+    assert run("git show").stdout == exempt
+    new = world.commit("next.txt", at=linked)
     merged = run("cd 'PATH' && git merge")
     assert merged.returncode == 0, merged.stderr
     pushed = run("cd 'PATH' && gw push")
     assert pushed.returncode == 0, pushed.stderr
     assert json.loads(pushed.stdout)["pushed"] == new
-    assert run("git show").stdout == exempt
 
 
 def test_ship_it_never_writes_a_flag_that_bypasses_or_forces() -> None:

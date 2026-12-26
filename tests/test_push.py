@@ -9,6 +9,9 @@ from pathlib import Path
 import pytest
 from conftest import argv, env_for, online
 
+from worktrees import releasetools
+from worktrees.errors import Refused
+
 
 def gw_push(world, *args: str, **env: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
@@ -29,6 +32,15 @@ def upstream(world) -> Path:
     world.git("fetch", "--quiet", "origin")
     world.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
     return bare
+
+
+def direct(world, branch: str = "main") -> None:
+    """The remote head branch excepts pull requests, as a repository that
+    publishes directly declares it."""
+    world.commit(
+        ".releasetools.yaml", "conventions:\n  except: [merge-by-pull-request]\n"
+    )
+    world.git("push", "--quiet", "origin", branch)
 
 
 def on_remote(bare: Path, branch: str) -> str:
@@ -455,7 +467,7 @@ def test_the_head_branch_and_a_detached_head_are_refused(world) -> None:
 
 
 @pytest.mark.parametrize("branch", ["main", "trunk"])
-def test_push_head_opt_in_sends_an_unforced_push(world, branch) -> None:
+def test_push_head_where_excepted_sends_an_unforced_push(world, branch) -> None:
     bare = upstream(world)
     if branch != "main":
         world.git("branch", "-m", branch)
@@ -464,7 +476,7 @@ def test_push_head_opt_in_sends_an_unforced_push(world, branch) -> None:
             "--git-dir", str(bare), "symbolic-ref", "HEAD", f"refs/heads/{branch}"
         )
         world.git("remote", "set-head", "origin", "--auto")
-    world.git("config", "worktrees.pushHead", "true")
+    direct(world, branch)
     tip = world.commit("main.txt", "published\n")
 
     refused = gw_push(world, "--replace")
@@ -479,22 +491,30 @@ def test_push_head_opt_in_sends_an_unforced_push(world, branch) -> None:
     assert on_remote(bare, branch) == tip
 
 
-@pytest.mark.parametrize("setting", ["false", "invalid"])
-def test_push_head_requires_a_true_boolean(world, setting) -> None:
+@pytest.mark.parametrize("pushed_config", ["", "conventions:\n  except: []\n"])
+def test_push_head_reads_the_exception_from_the_remote(world, pushed_config) -> None:
+    """Neither the retired git config key nor an exception in the commits
+    being pushed permits the push."""
     bare = upstream(world)
+    if pushed_config:
+        world.commit(".releasetools.yaml", pushed_config)
+        world.git("push", "--quiet", "origin", "main")
     old = on_remote(bare, "main")
-    world.git("config", "worktrees.pushHead", setting)
-    world.commit("main.txt", "unpublished\n")
+    world.git("config", "worktrees.pushHead", "true")
+    world.commit(
+        ".releasetools.yaml", "conventions:\n  except: [merge-by-pull-request]\n"
+    )
 
     p = gw_push(world)
-    assert p.returncode != 0
+    assert p.returncode == 3
+    assert "does not list merge-by-pull-request" in p.stderr
     assert on_remote(bare, "main") == old
 
 
 @pytest.mark.parametrize("args", [(), ("--replace",)])
 def test_push_head_never_rewrites_the_remote(world, args) -> None:
     bare = upstream(world)
-    world.git("config", "worktrees.pushHead", "true")
+    direct(world)
     old = world.commit("main.txt", "published\n")
     world.git("push", "origin", "main")
     world.git("commit", "--amend", "-m", "rewritten")
@@ -550,7 +570,7 @@ def test_ff_only_race_keeps_the_concurrent_commit(world, branch):
     if branch != "main":
         world.git("switch", "-qc", branch)
     else:
-        world.git("config", "worktrees.pushHead", "true")
+        direct(world)
     pushed(world, branch)
     world.commit("mine", "local\n")
     other = other_clone(world, bare)
@@ -570,3 +590,39 @@ def test_ff_only_race_keeps_the_concurrent_commit(world, branch):
     p = gw_push(world, *args, "--json")
     assert p.returncode == 1, p.stderr
     assert on_remote(bare, branch) == theirs
+
+
+@pytest.mark.parametrize(
+    ("text", "names"),
+    [
+        ("", []),
+        ("conventions:\n", []),
+        ("conventions:\n  except: []\n", []),
+        ("conventions:\n  except: [a, 'b'] # why\n", ["a", "b"]),
+        ('conventions:\n  # why\n  except:\n    - a # why\n    - "b"\n', ["a", "b"]),
+        ("conventions:\n  other:\n    - x\n  except:\n    - a\nrelease:\n", ["a"]),
+        ("conventions:\n  except:\n    - a\n  other:\n    - x\n", ["a"]),
+        ("release:\n  conventions:\n    except: [a]\n", []),
+        ("conventions:\n  nested:\n    except: [a]\n", []),
+        ("# conventions:\n#   except: [a]\n", []),
+        ("projects:\n  - path: ./\n    except: [a]\n", []),
+    ],
+)
+def test_exceptions_are_the_top_level_list_alone(text, names) -> None:
+    assert releasetools.exceptions(text) == names
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "conventions: {except: [a]}\n",
+        "conventions:\n\texcept: [a]\n",
+        "conventions:\n  except: a\n",
+        "conventions:\n  except: [a,\n    b]\n",
+        "conventions:\n  except:\n    a\n",
+        "conventions:\n  except:\n  - a\n",
+    ],
+)
+def test_an_exception_list_it_cannot_read_is_refused(text) -> None:
+    with pytest.raises(Refused, match=r"\.releasetools\.yaml line \d"):
+        releasetools.exceptions(text)
