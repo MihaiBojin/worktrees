@@ -1205,8 +1205,8 @@ def test_a_commit_outside_the_squashed_branch_is_still_held_back(world, when):
     p = run(world, "gw remove", str(wt), "--delete", "empty", "--yes")
     assert p.returncode == 1, p.stderr
     assert (
-        "its reflog alone holds 1 commit(s) the head branch lacks; "
-        f"see each with git show {lost[:12]}; pass --delete empty --delete reflog"
+        "its reflog alone holds 1 commit the head branch lacks\n\n"
+        f"See each with:\n\n    git show {lost[:12]}\n"
     ) in p.stderr
     assert wt.exists()
 
@@ -1233,7 +1233,8 @@ def test_keep_branch_takes_reflog_for_commits_only_the_worktree_saw(world):
 
     p = run(world, "gw remove", str(wt), "--keep-branch", "--yes")
     assert p.returncode == 1, p.stderr
-    assert f"git show {lost[:12]}; pass --delete reflog" in p.stderr
+    assert f"See each with:\n\n    git show {lost[:12]}\n" in p.stderr
+    assert "--keep-branch --delete reflog\n" in p.stderr
     assert wt.exists()
     p = run(world, "gw remove", str(wt), "--keep-branch", "--delete", "reflog", "--yes")
     assert p.returncode == 0, p.stderr
@@ -1637,8 +1638,7 @@ def test_an_in_use_protection_names_three_processes_and_lists_them_all():
 
     fact = verdicts.in_use_fact([(1, "a"), (2, "b"), (3, "c"), (4, "d"), (5, "e")])
     assert fact.brief == (
-        "a (pid 1), b (pid 2), c (pid 3) and 2 more are running in it; once "
-        "each has exited or changed directory, retry; list them with:"
+        "a (pid 1), b (pid 2), c (pid 3) and 2 more are running in it"
     )
     assert fact.commands == ("ps -o pid,tty,command -p 1,2,3,4,5",)
     assert (fact.code, fact.value) == ("in-use", "")

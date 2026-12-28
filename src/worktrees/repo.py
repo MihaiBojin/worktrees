@@ -60,8 +60,9 @@ def require_offline_git() -> None:
         ):
             return
     raise Refused(
-        "partial clone requires Git 2.45.1 or a patched maintenance release "
-        f"for offline object reads; upgrade Git ({version})"
+        f"this partial clone needs a newer Git than {version}\n"
+        "Reading its objects offline requires Git 2.45.1 or a patched "
+        "maintenance release."
     )
 
 

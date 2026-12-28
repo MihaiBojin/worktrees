@@ -251,7 +251,7 @@ def _delete(
         state=snapshot.head,
     )[0]
     if fresh.snapshot != snapshot or not fresh.eligible:
-        raise Refused(f"{row.branch} changed after assessment; {fresh.why}")
+        raise Refused(f"{row.branch} changed after assessment:\n{fresh.why}")
     prune.check_head(snapshot.head)
     outcome = prune.Outcome(branch=row.branch, retained=list(row.stashes))
     try:

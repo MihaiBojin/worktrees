@@ -77,8 +77,11 @@ def check(name: str, repo: str | os.PathLike[str] | None = None) -> None:
         # Native git, so the message names a command that exists for somebody
         # who installed the package without the shell plugin.
         raise Refusal(
-            f"{render.branch(name)} is already a branch; "
-            f"git switch {shlex.quote(name)} checks it out"
+            render.advise(
+                f"{render.branch(name)} is already a branch",
+                "To check it out, run:",
+                f"git switch {shlex.quote(name)}",
+            )
         )
     refuse_nested(name, repo=repo)
 

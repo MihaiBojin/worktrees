@@ -172,7 +172,7 @@ def test_a_stack_joined_below_its_top_refuses(world, github) -> None:
     )
     proc = run(world, github, "7", "9")
     assert proc.returncode == 3
-    assert "#7 is not the top of stack 5; its top is #8" in proc.stderr
+    assert "#7 is not the top of stack 5\nIts top is #8" in proc.stderr
     assert not posts(github)
 
 

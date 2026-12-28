@@ -98,9 +98,12 @@ def add(
         short = R.ref_name(copy)
         if approve is None:
             raise Refusal(
-                f"{render.branch(name)} exists only on the remote, as "
-                f"{render.ref(short)}; "
-                f"gw add {shlex.quote(name)} --yes starts it from there"
+                render.advise(
+                    f"{render.branch(name)} exists only on the remote, as "
+                    f"{render.ref(short)}",
+                    "To start it from there, run:",
+                    f"gw add {shlex.quote(name)} --yes",
+                )
             )
         if not approve(short):
             raise Refusal(
@@ -155,9 +158,13 @@ def _same_commit_or_refuse(
         where = "a branch" if ref.startswith("refs/heads/") else "on the remote"
         short = R.ref_name(ref)
         raise Refusal(
-            f"{render.branch(name)} is already {where} at {at[:12]}, not at "
-            f"{render.ref(base)}; BASE starts a new branch only. "
-            f"gw add {shlex.quote(name)} checks out {render.ref(short)} as it is"
+            render.advise(
+                f"{render.branch(name)} is already {where} at {at[:12]}, not at "
+                f"{render.ref(base)}",
+                "BASE starts a new branch only. To check out "
+                f"{render.ref(short)} as it is, run:",
+                f"gw add {shlex.quote(name)}",
+            )
         )
 
 
@@ -269,7 +276,9 @@ def remove(
             )[0]
         )
         if fresh.snapshot != snapshot or not fresh.eligible:
-            raise Refused(f"{chosen.path}: state changed after assessment; {fresh.why}")
+            raise Refused(
+                f"{chosen.path}: state changed after assessment:\n{fresh.why}"
+            )
         prune.check_head(snapshot.head, repo)
         # Again after the assessment, which can take seconds: a commit made
         # meanwhile on a detached HEAD is reachable from nothing else, and

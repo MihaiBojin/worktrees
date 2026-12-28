@@ -162,8 +162,8 @@ def choose(
         count = len(offered)
         noun = "worktree" if count == 1 else "worktrees"
         raise Refused(
-            f"{count} {noun} to choose from and this is not a terminal; "
-            "narrow the query, or use --table or --json"
+            f"{count} {noun} to choose from and this is not a terminal\n"
+            "Narrow the query, or use --table or --json."
         )
     with _cbreak(status[1] if status else None) as pressed:
         return _select(candidates, pressed, shown, at, here, query, status)

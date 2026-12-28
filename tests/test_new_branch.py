@@ -71,7 +71,7 @@ def test_an_existing_branch_is_refused(world) -> None:
     with pytest.raises(new_branch.Refusal) as exc:
         new_branch.create("taken")
     assert "already a branch" in str(exc.value)
-    assert "git switch taken checks it out" in str(exc.value)
+    assert str(exc.value).endswith("To check it out, run:\n\n    git switch taken")
 
 
 @pytest.mark.parametrize("name", ["has space", "-leading", "a..b", "x.lock", ""])

@@ -316,6 +316,14 @@ def command(text: str) -> str:
     return err(text, BOLD)
 
 
+def advise(said: str, advice: str, *commands: str) -> str:
+    """A message in parts: what happened, then what to do about it, then each
+    command alone on its line, cyan and indented, to be read apart and pasted.
+    """
+    listed = "\n".join(f"    {err(c, BOLD + CYAN)}" for c in commands)
+    return "\n\n".join(filter(None, (said, advice, listed)))
+
+
 def restore(name: str, sha: str) -> str:
     """`git branch NAME SHA`, the line that puts a branch back: quoted to
     paste, and painted the way a table paints a branch and a sha."""
@@ -409,15 +417,16 @@ def _message(
         head = base + head.replace(RESET, RESET + base) + RESET
     lines = [f"{err(symbol, BOLD + code)} {head}"]
     lines += [
-        f"  {err(line.replace(RESET, RESET + detail), detail)}" if line else ""
+        f"    {err(line.replace(RESET, RESET + detail), detail)}" if line else ""
         for line in rest
     ]
     return "\n".join(lines)
 
 
 def fail(text: str) -> str:
-    """Why nothing was done. Every line of it is red: it is the error."""
-    return _message("✗", RED, text, base=RED, detail=RED)
+    """Why nothing was done. The first line is red: it is the error. What
+    follows is what to do about it, in the terminal's own colour."""
+    return _message("✗", RED, text, base=RED, detail="")
 
 
 def warn(text: str) -> str:

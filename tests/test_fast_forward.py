@@ -1359,7 +1359,7 @@ def test_a_dirty_carry_is_refused_before_the_new_branch(world, network) -> None:
     p = gw_ff_online(world, network, "--json")
     assert p.returncode == 1
     assert p.stdout == ""
-    assert "--autostash carries the changes across" in p.stderr
+    assert "Pass --autostash to carry the changes across." in p.stderr
     assert world.git("for-each-ref", "--format=%(refname)", "refs/heads") == branches
     assert world.git("stash", "list") == ""
     assert (world.repo / "README").read_text() == "uncommitted\n"

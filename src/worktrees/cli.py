@@ -273,9 +273,9 @@ def _note_needs(
         for line in names
     ]
     frees = ["frees: " + listed[0], *("       " + line for line in listed[1:])]
-    run = render.command(f"{command} {flags}")
+    run = render.advise(intro, "", f"{command} {flags}")
     _err("")
-    _err(render.note("\n".join([intro, "", f"    {run}", "", *frees])))
+    _err(render.note("\n".join([run, "", *frees])))
     _err("")
 
 
@@ -549,7 +549,8 @@ def run_preview(args: argparse.Namespace) -> int:
         command = " ".join(
             filter(None, ("gw prune", prune.delete_flags(args.permissions), "--yes"))
         )
-        _err(render.note(f"{command} removes the {len(go)} marked removable"))
+        said = f"To remove the {len(go)} marked removable, run:"
+        _err(render.note(render.advise(said, "", command)))
     return 0
 
 
@@ -949,9 +950,11 @@ def _unapplied(moved: fast_forward.Moved) -> None:
     if moved.stash:
         _err(
             render.note(
-                f"the changes are also kept on the stash list as {moved.stash}; "
-                f"resolve the files, or git stash apply {moved.stash} once they "
-                "are restored"
+                render.advise(
+                    f"the changes are also kept on the stash list as {moved.stash}",
+                    "Resolve the files, or restore them and run:",
+                    f"git stash apply {moved.stash}",
+                )
             )
         )
 
@@ -987,9 +990,17 @@ def _stopped(moved: fast_forward.Moved) -> None:
         _err(render.fail(f"{stopped}, with no conflicts left unstaged"))
     _err(
         render.note(
-            "resolve each file and git add it, then git rebase --continue; "
-            f"git rebase --abort puts {render.branch(moved.branch)} back at "
-            f"{moved.previous_sha}"
+            render.advise(
+                "resolve each file and git add it, then run:",
+                "",
+                "git rebase --continue",
+            )
+            + "\n\n"
+            + render.advise(
+                f"Or put {render.branch(moved.branch)} back at {moved.previous_sha}:",
+                "",
+                "git rebase --abort",
+            )
         )
     )
 
@@ -1827,8 +1838,11 @@ def run_select_main(args: argparse.Namespace) -> int:
     if not found:
         _err(
             render.fail(
-                f"no worktree has {render.branch(branch)} checked out; "
-                f"gw add {shlex.quote(branch)} checks it out"
+                render.advise(
+                    f"no worktree has {render.branch(branch)} checked out",
+                    "To check it out, run:",
+                    f"gw add {shlex.quote(branch)}",
+                )
             )
         )
         return 1
@@ -1889,7 +1903,7 @@ def _remove_preview(args: argparse.Namespace, rows: list[verdicts.Verdict]) -> i
     command = " ".join(
         filter(None, ("gw remove", shlex.quote(rows[0].path), flags, "--yes"))
     )
-    _err(render.note(f"{command} removes it"))
+    _err(render.note(render.advise("To remove it, run:", "", command)))
     return 0
 
 
@@ -1909,7 +1923,13 @@ def _note_ways_out(args: argparse.Namespace, row: verdicts.Verdict) -> None:
     if row.keep_needs is not None:
         flags = prune.delete_flags(row.keep_needs, keep_branch=True)
         _err(
-            render.note(f"{target} {flags} removes the worktree and retains the branch")
+            render.note(
+                render.advise(
+                    "To remove the worktree and retain the branch, run:",
+                    "",
+                    f"{target} {flags}",
+                )
+            )
         )
     if row.reason != V.UNCOMMITTED:
         return
@@ -1921,12 +1941,12 @@ def _note_ways_out(args: argparse.Namespace, row: verdicts.Verdict) -> None:
         commits = V.many(len(row.checkout_reflog), "commit")
         lost.append(f"{commits} only its reflog holds")
     force = shlex.join(["git", "worktree", "remove", "--force", row.path])
-    line = f"{force} deletes it anyway"
+    line = "To delete it anyway"
     if lost:
         line += ", with " + " and ".join(lost)
     if row.branch:
-        line += f"; the branch {render.branch(row.branch)} stays"
-    _err(render.note(line))
+        line += f", and keep the branch {render.branch(row.branch)}"
+    _err(render.note(render.advise(f"{line}, run:", "", force)))
 
 
 def run_remove(args: argparse.Namespace) -> int:
@@ -1988,8 +2008,13 @@ def run_remove(args: argparse.Namespace) -> int:
     chosen = by_path[picked.path]
 
     if not chosen.eligible:
-        reasons = "; ".join(chosen.held_back)
-        _refuse(f"{render.branch(chosen.label)} kept: {reasons}")
+        _refuse(
+            prune.refusal(
+                render.branch(chosen.label),
+                chosen.facts,
+                chosen.evidence if chosen.unproved else "",
+            )
+        )
         _note_ways_out(args, chosen)
         return 1
 

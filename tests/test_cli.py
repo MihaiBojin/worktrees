@@ -121,7 +121,7 @@ def test_status_leaves_a_removable_worktree_alone(world) -> None:
     assert p.returncode == 0, p.stderr
     assert "remove" in p.stdout
     assert "1 remove, 1 keep; 1 eligible" in p.stdout
-    assert "gw prune --yes removes the 1 marked removable" in p.stderr
+    assert "To remove the 1 marked removable, run:\n\n    gw prune --yes\n" in p.stderr
     assert wt.exists()
     assert world.git("rev-parse", "--verify", "refs/heads/done")
 
@@ -129,9 +129,9 @@ def test_status_leaves_a_removable_worktree_alone(world) -> None:
 @pytest.mark.parametrize(
     ("entry", "flags", "says"),
     [
-        ("gw prune", ["--delete", "empty"], "removes the 1 marked removable"),
-        ("gw remove", ["idle", "--delete", "empty"], "removes it"),
-        ("gw remove", ["open", "--keep-branch"], "removes it"),
+        ("gw prune", ["--delete", "empty"], "To remove the 1 marked removable, run:"),
+        ("gw remove", ["idle", "--delete", "empty"], "To remove it, run:"),
+        ("gw remove", ["open", "--keep-branch"], "To remove it, run:"),
     ],
 )
 def test_the_command_a_preview_names_removes_what_it_counted(
@@ -146,8 +146,7 @@ def test_the_command_a_preview_names_removes_what_it_counted(
 
     p = run(world, entry, *flags)
     assert p.returncode == 0, p.stderr
-    line = next(ln for ln in p.stderr.splitlines() if ln.endswith(f" {says}"))
-    words = shlex.split(line.removesuffix(f" {says}"))
+    words = shlex.split(p.stderr.split(f"{says}\n\n", 1)[1].splitlines()[0])
     assert words[-1] == "--yes"
     assert set(flags[1:] if entry == "gw remove" else flags) <= set(words)
 
@@ -1269,8 +1268,8 @@ def test_remove_suggests_keep_branch_only_where_it_would_remove(world) -> None:
     assert code == 1, out
     assert "open kept: its commits are only here, not in the head branch\n" in out
     assert (
-        f"gw remove {shlex.quote(str(open_))} --keep-branch removes the worktree "
-        "and retains the branch"
+        "To remove the worktree and retain the branch, run:\n\n"
+        f"    gw remove {shlex.quote(str(open_))} --keep-branch\n"
     ) in out
 
     p = run(world, "gw remove", str(open_), "--keep-branch", "--yes")
@@ -1293,8 +1292,8 @@ def test_remove_says_what_is_uncommitted_and_the_command_that_removes_it_anyway(
     (wt / "notes.txt").write_text("draft\n")
     (wt / ".env").write_text("S=1\n")
     force = (
-        f"git worktree remove --force {shlex.quote(str(wt))} deletes it anyway, "
-        "with 1 ignored path; the branch dirty stays"
+        "To delete it anyway, with 1 ignored path, and keep the branch dirty, run:"
+        f"\n\n    git worktree remove --force {shlex.quote(str(wt))}\n"
     )
 
     code, out = run_on_a_terminal(world, "gw remove", "dirty", answer="")
@@ -1311,9 +1310,7 @@ def test_remove_says_what_is_uncommitted_and_the_command_that_removes_it_anyway(
     assert force not in run(world, "gw remove", "dirty", "--quiet").stderr
     assert force not in run(world, "gw remove", "dirty", "--json").stderr
 
-    subprocess.run(
-        shlex.split(force.split(" deletes ", 1)[0]), cwd=world.repo, check=True
-    )
+    subprocess.run(shlex.split(force.split("run:", 1)[1]), cwd=world.repo, check=True)
     assert not wt.exists()
     assert world.git("rev-parse", "--verify", "refs/heads/dirty")
 
@@ -1334,8 +1331,8 @@ def test_the_force_line_counts_the_commits_only_the_checkout_reflog_holds(
     p = run(world, "gw remove", str(wt))
     assert p.returncode == 0, p.stderr
     assert (
-        f"git worktree remove --force {shlex.quote(str(wt))} deletes it anyway, "
-        "with 2 commits only its reflog holds\n"
+        "To delete it anyway, with 2 commits only its reflog holds, run:\n\n"
+        f"    git worktree remove --force {shlex.quote(str(wt))}\n"
     ) in p.stderr
 
 
@@ -1544,7 +1541,9 @@ def test_select_main_names_the_command_that_checks_the_branch_out(world) -> None
     p = run(world, "gw", "select-main")
     assert p.returncode == 1
     assert p.stdout == ""
-    assert "no worktree has main checked out; gw add main checks it out" in p.stderr
+    assert (
+        "no worktree has main checked out\n\nTo check it out, run:\n\n    gw add main\n"
+    ) in p.stderr
 
 
 def test_select_main_refuses_a_head_that_does_not_resolve(world) -> None:

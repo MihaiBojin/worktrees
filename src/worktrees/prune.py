@@ -475,9 +475,10 @@ class Fact(NamedTuple):
     code: str
     value: str
     text: str
-    # How a table says it when `text` holds commands: the words, then each
-    # command on a line of its own.
+    # How a table and a refusal say it when `text` holds commands: what holds
+    # the row back, what to do about it, then each command on its own line.
     brief: str = ""
+    advice: str = ""
     commands: tuple[str, ...] = ()
 
 
@@ -522,7 +523,8 @@ def reflog_fact(lost: Sequence[tuple[str, str]]) -> Fact:
         "reflog",
         f"its reflog alone holds {len(lost)} commit(s) the head branch lacks; "
         f"see each with {' and '.join(commands)}",
-        f"its reflog alone holds {counted} the head branch lacks; see each with:",
+        f"its reflog alone holds {counted} the head branch lacks",
+        "See each with:",
         commands,
     )
 
@@ -562,6 +564,8 @@ def details(
             lines[0] = fact.brief or evidence
         else:
             lines.append(fact.brief or fact.text)
+        if fact.advice:
+            lines.append(fact.advice)
         lines += [
             render.Cell(f"    {command}", render.BOLD) for command in fact.commands
         ]
@@ -570,6 +574,28 @@ def details(
             render.Cell.of(("needs: ", render.DIM), (delete_flags(needs), render.BOLD))
         )
     return lines
+
+
+def refusal(
+    label: str, facts: Sequence[Fact], evidence: str = "", needs: Sequence[str] = ()
+) -> str:
+    """Why a row a person named stays: one reason beside its name, several
+    each in a paragraph of its own. `evidence` is a reason when no fact says
+    it, and `needs` the --delete values that would free the row."""
+    if evidence and all(fact.text != evidence for fact in facts):
+        facts = [Fact("", "", evidence), *facts]
+    # Beside the name, a reason's advice is a paragraph; among others it stays
+    # with the reason it belongs to.
+    apart = "\n\n" if len(facts) == 1 else "\n"
+    said = []
+    for fact in facts:
+        what_to_do = render.advise(fact.advice, "", *fact.commands)
+        said.append(apart.join(filter(None, (fact.brief or fact.text, what_to_do))))
+    if len(facts) == 1:
+        text = f"{label} kept: {said[0]}"
+    else:
+        text = "\n\n".join([f"{label} kept, for {len(facts)} reasons:", *said])
+    return f"{text}\n\nneeds: {delete_flags(needs)}" if needs else text
 
 
 def plan(

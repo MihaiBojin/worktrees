@@ -326,8 +326,11 @@ def _level(
     branch = R.current_branch(repo=repo).value
     if not branch:
         raise Refusal(
-            "HEAD is detached, so there is no branch to bring up to date; "
-            "'gw branch create <name>' names one"
+            render.advise(
+                "HEAD is detached, so there is no branch to bring up to date",
+                "To start one here, run:",
+                "gw branch create NAME --here",
+            )
         )
 
     remote = R.remote(repo=repo)
@@ -1120,10 +1123,10 @@ def _rotate(
         return moved
     if dirty and stash == "--no-autostash":
         raise Refusal(
-            f"the working tree has uncommitted changes, and the "
-            f"{_commits(carried)} of {render.branch(branch)} after {moved.boundary} "
-            f"would be replayed onto {render.branch(chosen)}; --autostash carries "
-            "the changes across"
+            "the working tree has uncommitted changes\n"
+            f"The {_commits(carried)} of {render.branch(branch)} after "
+            f"{moved.boundary} would be replayed onto {render.branch(chosen)}.\n"
+            "Pass --autostash to carry the changes across."
         )
     before = _stash_shas(repo)
     branch_at(chosen, tip, repo=repo)
@@ -1171,12 +1174,15 @@ def _catch_up(
         raise Refusal(
             f"{render.branch(branch)} is {count} commit(s) ahead of "
             f"{render.ref(R.ref_name(base))}, so it "
-            f"cannot be fast-forwarded:\n{lines}\n"
-            "Those commits are a change of their own. The first command puts "
-            f"them on a branch NAME, and the second moves {branch} back to "
-            f"{R.ref_name(base)}:\n"
-            "  git switch --create NAME\n"
-            f"  git branch --force {shlex.quote(branch)} {shlex.quote(base)}"
+            f"cannot be fast-forwarded:\n{lines}\n\n"
+            + render.advise(
+                "Those commits are a change of their own. The first command puts "
+                f"them on a branch NAME, and the second moves {branch} back to "
+                f"{R.ref_name(base)}:",
+                "",
+                "git switch --create NAME",
+                f"git branch --force {shlex.quote(branch)} {shlex.quote(base)}",
+            )
         )
     behind = _count(local, base, repo)
     previous_sha = _short(local, repo=repo)

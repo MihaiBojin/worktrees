@@ -117,13 +117,52 @@ def test_a_message_is_its_own_words_when_stderr_is_not_a_terminal() -> None:
     assert render.note(text) == text
 
 
-def test_a_failure_leads_with_a_symbol_and_reddens_its_detail(stderr_colour) -> None:
+def test_only_the_first_line_of_a_failure_is_red(
+    stderr_colour,
+) -> None:
     first, second = render.fail("x is at origin/main (1e177cf)\nwhy").split("\n")
     assert first.startswith(
         f"{render.BOLD}{render.RED}✗{render.RESET} {render.RED}x is at"
     )
     assert f"{render.YELLOW}1e177cf{render.RESET}" in first
-    assert second == f"  {render.RED}why{render.RESET}"
+    assert second == "    why"
+
+
+def test_a_refusal_sets_what_happened_apart_from_what_to_do(stderr_colour) -> None:
+    """The error is red, the advice is not, and the command is a third colour
+    on a line of its own."""
+    from worktrees import prune, verdicts
+
+    fact = verdicts.in_use_fact([(7, "fish"), (8, "vim")])
+    said = render.fail(prune.refusal(render.branch("wip"), [fact])).split("\n")
+    assert said[0].endswith(
+        f"{render.RED} kept: fish (pid 7) and vim (pid 8) are running in it"
+        f"{render.RESET}"
+    )
+    assert said[1:] == [
+        "",
+        "    Once each has exited or changed directory, retry. List them with:",
+        "",
+        f"        {render.BOLD}{render.CYAN}ps -o pid,tty,command -p 7,8{render.RESET}",
+    ]
+
+
+def test_a_refusal_with_several_reasons_gives_each_a_paragraph() -> None:
+    from worktrees import prune
+
+    facts = [
+        prune.Fact("uncommitted", "", "it has 1 untracked path"),
+        prune.reflog_fact([("a" * 40, "one")]),
+    ]
+    assert prune.refusal("wip", facts, "its commits are only here", ("reflog",)) == (
+        "wip kept, for 3 reasons:\n\n"
+        "its commits are only here\n\n"
+        "it has 1 untracked path\n\n"
+        "its reflog alone holds 1 commit the head branch lacks\n"
+        "See each with:\n\n"
+        "    git show aaaaaaaaaaaa\n\n"
+        "needs: --delete reflog"
+    )
 
 
 def test_a_warning_leads_with_a_warning_sign(stderr_colour) -> None:
@@ -134,7 +173,7 @@ def test_a_warning_leads_with_a_warning_sign(stderr_colour) -> None:
 
 def test_a_warning_dims_its_detail(stderr_colour) -> None:
     assert (
-        render.warn("stale\nwhy").split("\n")[1] == f"  {render.DIM}why{render.RESET}"
+        render.warn("stale\nwhy").split("\n")[1] == f"    {render.DIM}why{render.RESET}"
     )
 
 
@@ -310,7 +349,8 @@ def test_a_reflog_fact_puts_each_command_on_a_line_of_its_own() -> None:
     shown = prune.details("merged", [fact], ("reflog",))
     assert [line if isinstance(line, str) else line.text for line in shown] == [
         "merged",
-        "its reflog alone holds 2 commits the head branch lacks; see each with:",
+        "its reflog alone holds 2 commits the head branch lacks",
+        "See each with:",
         "    git show aaaaaaaaaaaa",
         "    git show bbbbbbbbbbbb",
         "needs: --delete reflog",
@@ -329,8 +369,8 @@ def test_a_fact_that_decides_its_row_is_said_once_above_its_command() -> None:
     fact = verdicts.in_use_fact([(7, "fish")])
     shown = prune.details(fact.text, [fact], ())
     assert [line if isinstance(line, str) else line.text for line in shown] == [
-        "fish (pid 7) is running in it; once each has exited or changed "
-        "directory, retry; list them with:",
+        "fish (pid 7) is running in it",
+        "Once each has exited or changed directory, retry. List them with:",
         "    ps -o pid,tty,command -p 7",
     ]
 
