@@ -1155,6 +1155,75 @@ def test_an_amended_draft_holds_back_only_a_change_the_head_lacks(
     assert (lost[:12] in " ".join(row["protections"])) is protected
 
 
+def _squashed_and_detached(world) -> tuple[Path, list[str]]:
+    """A detached worktree whose HEAD reflog alone holds a branch that wrote
+    one line three times before its squash merge."""
+    wt = world.worktree("topic")
+    made = [world.commit("topic.txt", f"{n}\n", at=wt) for n in "abc"]
+    world.git("merge", "--quiet", "--squash", "topic")
+    world.git("commit", "--quiet", "-m", "squash topic")
+    world.git("checkout", "--quiet", "--detach", "main", at=wt)
+    world.git("branch", "--quiet", "-D", "topic")
+    return wt, made
+
+
+@pytest.mark.parametrize("later", [False, True])
+def test_a_squashed_branch_s_rewritten_commits_hold_nothing_back(world, later):
+    """A detached worktree at the head is empty, which `--delete empty` lifts.
+    The squash holds the branch's combined change, so the text its commits
+    wrote on the way there is finished too, whatever the head did since."""
+    from worktrees import merged
+
+    wt, made = _squashed_and_detached(world)
+    if later:
+        world.commit("topic.txt", "later\n")
+    # Each commit asked alone: the second conflicts with the squash.
+    assert not merged.change_in(made[1], world.git("rev-parse", "main"))
+    p = run(world, "gw remove", str(wt), "--delete", "empty", "--yes")
+    assert p.returncode == 0, p.stderr
+    assert "reflog" not in p.stderr
+    assert not wt.exists()
+
+
+@pytest.mark.parametrize("when", ["before", "after"])
+def test_a_commit_outside_the_squashed_branch_is_still_held_back(world, when):
+    """Reset away before the squash, or made on top of the merged tip."""
+    wt = world.worktree("topic")
+    if when == "before":
+        world.commit("topic.txt", "draft\n", at=wt)
+        lost = world.commit("topic.txt", "dropped\n", at=wt)
+        world.git("reset", "--quiet", "--hard", "HEAD~1", at=wt)
+    else:
+        world.commit("topic.txt", "draft\n", at=wt)
+    tip = world.commit("topic.txt", "final\n", at=wt)
+    if when == "after":
+        lost = world.commit("topic.txt", "more\n", at=wt)
+    world.git("merge", "--quiet", "--squash", tip)
+    world.git("commit", "--quiet", "-m", "squash topic")
+    world.git("checkout", "--quiet", "--detach", "main", at=wt)
+    world.git("branch", "--quiet", "-D", "topic")
+    p = run(world, "gw remove", str(wt), "--delete", "empty", "--yes")
+    assert p.returncode == 1, p.stderr
+    assert (
+        "its reflog alone holds 1 commit(s) the head branch lacks; "
+        f"see each with git show {lost[:12]}; pass --delete empty --delete reflog"
+    ) in p.stderr
+    assert wt.exists()
+
+
+def test_work_reverted_on_a_branch_that_matches_the_head_is_held_back(world):
+    """The branch's tree is the head's, and the head never had its work."""
+    wt = world.worktree("topic")
+    lost = world.commit("work.txt", "work\n", at=wt)
+    world.git("revert", "--no-edit", "HEAD", at=wt)
+    world.git("checkout", "--quiet", "--detach", "main", at=wt)
+    world.git("branch", "--quiet", "-D", "topic")
+    p = run(world, "gw remove", str(wt), "--delete", "empty", "--yes")
+    assert p.returncode == 1, p.stderr
+    assert f"git show {lost[:12]}" in p.stderr
+    assert wt.exists()
+
+
 def test_keep_branch_takes_reflog_for_commits_only_the_worktree_saw(world):
     """--keep-branch keeps the branch's reflog, never the worktree's own."""
     wt = finished(world)

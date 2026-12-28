@@ -687,8 +687,9 @@ head's commits after a fork point. Those are facts about the objects. Nothing
 outside an assessment keeps them, since `gw fast-forward` fetches and an
 object missing a moment ago can appear, and a failed answer is never kept.
 
-Two of those answers outlive the run: `_local_proof` for a tip and
-`change_in` for a reflog commit, each against the head's full SHA, saved in
+Four of those answers outlive the run: `_local_proof` and `_stack_proof` for
+a tip, and `change_in` and `_squashed` for a reflog commit, each against the
+head's full SHA, saved in
 `git-worktrees-proofs.json` in the Git common directory and replaced
 atomically when the assessment ends. They have no TTL, since neither commit
 changes; the file holds one head's answers and starts again when the head
@@ -888,7 +889,12 @@ reflog. `merged.reflog_only` lists the commits only those reach, by
 `rev-list --not --all`, and keeps each whose own patch-id the head lacks
 and whose change, merged into the head by `git merge-tree`, would change
 the head's tree: an amended draft's patch-id is not the head's, though its
-change can be. They hold the row back until `--delete reflog`, which `--delete all`
+change can be. When some remain, `_squashed` looks among all of them for the
+tip of a branch the head has as one squash, by the combined patch-id alone,
+and that tip and its ancestors are dropped: a commit that later ones on the
+branch rewrote conflicts with the squash when asked on its own. A tree equal
+to the head's is no proof there, since a branch can add work and revert it.
+The rest hold the row back until `--delete reflog`, which `--delete all`
 includes and which `--keep-branch` takes, as it takes `--delete stale-lock`.
 
 Patch-ids come from `git patch-id --verbatim`, Git 2.39 onward, which
