@@ -18,6 +18,12 @@ not in here, whatever it cost to build.
 A release closes with a `### Choices` section when a decision in it is worth
 the reader's time: what was chosen, and what the alternative failed to do.
 
+## 0.25.2 - 2026-12-28
+
+### Fixed
+
+A refusal, warning or hint that names a command prints it alone on an indented line, in cyan, below a first line that says only what happened. `gw remove` and `gw branch prune` give each reason a target is kept its own paragraph. The text used to run together in one red sentence. The verdict rows in `--json` are unchanged.
+
 ## 0.25.1 - 2026-12-28
 
 ### Fixed
