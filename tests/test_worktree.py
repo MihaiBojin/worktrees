@@ -750,7 +750,7 @@ def test_add_refuses_a_base_that_would_move_an_existing_branch(world) -> None:
     p = run(world, "gw add", "older", "main")
     assert p.returncode == 1
     assert "BASE starts a new branch only" in p.stderr
-    assert "gw add older checks out older as it is" in p.stderr
+    assert "To check out older as it is, run:\n\n    gw add older\n" in p.stderr
     assert not (world.parent / ".worktrees" / "older").exists()
 
 

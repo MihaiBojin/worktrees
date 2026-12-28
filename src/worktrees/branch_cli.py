@@ -379,7 +379,10 @@ def delete(args: argparse.Namespace) -> int:
     # leaving exit 3 to speak for it.
     held = [v for v in rows if args.names and not v.eligible]
     for v in held:
-        _err(render.fail(f"{render.branch(v.branch)} kept: {v.why}"))
+        name = render.branch(v.branch)
+        facts = [] if v.error else v.facts
+        evidence = "" if facts and v.found[0] in branches.DONE else v.evidence
+        _err(render.fail(prune.refusal(name, facts, evidence, v.needs)))
     if failures or any(v.error for v in rows):
         return 1
     if held:

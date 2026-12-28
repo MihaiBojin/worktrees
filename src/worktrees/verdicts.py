@@ -84,12 +84,17 @@ def in_use_fact(found: list[tuple[int, str]]) -> prune.Fact:
     if len(found) > 3:
         shown.append(f"{len(found) - 3} more")
     listed = " and ".join(filter(None, (", ".join(shown[:-1]), shown[-1])))
-    held = (
-        f"{listed} {'is' if len(found) == 1 else 'are'} running in it; once "
-        "each has exited or changed directory, retry; list them with"
-    )
+    held = f"{listed} {'is' if len(found) == 1 else 'are'} running in it"
     command = "ps -o pid,tty,command -p " + ",".join(str(pid) for pid, _ in found)
-    return prune.Fact(IN_USE, "", f"{held} {command}", f"{held}:", (command,))
+    return prune.Fact(
+        IN_USE,
+        "",
+        f"{held}; once each has exited or changed directory, retry; list them "
+        f"with {command}",
+        held,
+        "Once each has exited or changed directory, retry. List them with:",
+        (command,),
+    )
 
 
 def unreadable_fact(exc: GitError) -> prune.Fact:
@@ -101,12 +106,17 @@ def unreadable_fact(exc: GitError) -> prune.Fact:
     from . import prune
 
     said = " ".join(str(exc).partition("\n")[2].split()) or str(exc)
-    held = (
-        f"git cannot read it ({said}); if the repository was moved, relink "
-        "its worktrees and retry; run"
-    )
+    held = f"git cannot read it ({said})"
     command = "git worktree repair"
-    return prune.Fact(UNREADABLE, "", f"{held} {command}", f"{held}:", (command,))
+    return prune.Fact(
+        UNREADABLE,
+        "",
+        f"{held}; if the repository was moved, relink its worktrees and retry; "
+        f"run {command}",
+        held,
+        "If the repository was moved, relink its worktrees and retry. Run:",
+        (command,),
+    )
 
 
 def lock_gone(reason: str) -> int | None:
@@ -144,7 +154,8 @@ def lock_fact(wt: R.Worktree) -> prune.Fact:
         "",
         f"{locked}; once you have checked that the lock no longer holds, run "
         f"{command} and retry",
-        f"{locked}; once you have checked that the lock no longer holds, run:",
+        locked,
+        "Once you have checked that the lock no longer holds, run this and retry:",
         (command,),
     )
 
@@ -223,19 +234,13 @@ class Verdict:
         return "; ".join(self.reasons)
 
     @property
-    def held_back(self) -> list[str]:
-        """Every reason this row is not eligible, and none when it is.
+    def unproved(self) -> bool:
+        """The evidence proves nothing finished, so it holds the row back.
 
-        The evidence is a reason only when it proves nothing finished, and
-        not under --keep-branch, which waives proof for a checkout on a branch.
+        Not under --keep-branch, which waives proof for a checkout on a branch.
         """
-        if self.eligible:
-            return []
         waived = self.keep_branch and bool(self.branch)
-        unproved = self.reason in UNFINISHED and not waived
-        return list(
-            dict.fromkeys(([self.evidence] if unproved else []) + self.protections)
-        )
+        return self.reason in UNFINISHED and not waived
 
     @property
     def ignored(self) -> int:

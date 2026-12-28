@@ -256,7 +256,8 @@ def _unfinished_base(repository: str, number: int, base: str, row: dict) -> None
             source = row["head"].get("ref")
             raise Refused(
                 f"#{number} targets {base}, which #{parent.get('number')} merged "
-                f"into {default}; merged there, it would never reach {default}.\n"
+                f"into {default}\n"
+                f"Merged there, it would never reach {default}.\n"
                 f"Run: gw fast-forward, in the checkout of {source}, which "
                 f"moves its base to {default}"
             )
@@ -540,7 +541,8 @@ def merge(number: int, sha: str, subject: str | None, body: str | None) -> dict:
         if body is None and trailers is None:
             raise Refused(
                 f"#{number} commit list is incomplete, so its trailers "
-                "cannot be read; merge it alone with --subject and --body-file"
+                "cannot be read\n"
+                "Merge it alone with --subject and --body-file."
             )
         row = _pull(repository, number)
         title = row.get("title")

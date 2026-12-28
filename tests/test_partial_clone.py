@@ -272,7 +272,7 @@ def test_each_partial_clone_configuration_requires_patched_git(world, key, value
         env={**env, "PATH": f"{stub}{os.pathsep}{env['PATH']}"},
     )
     assert result.returncode == 3, result.stderr
-    assert "partial clone requires Git" in result.stderr
+    assert "partial clone needs a newer Git than" in result.stderr
 
 
 @pytest.mark.parametrize("value", ["false", "no", "off", "0", ""])

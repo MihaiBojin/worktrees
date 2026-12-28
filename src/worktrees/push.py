@@ -148,10 +148,10 @@ def push(
         published = R.fetched_tip(remote, branch, repo)
         if not releasetools.excepts(DIRECT, published, repo):
             raise Refused(
-                f"{render.branch(branch)} is the head branch, and "
+                f"{render.branch(branch)} is the head branch, which takes "
+                "changes through a pull request\n"
                 f"{releasetools.CONFIG_FILE} on {remote}/{branch} does not list "
-                f"{DIRECT} under conventions.except, so a change reaches it "
-                "through a pull request"
+                f"{DIRECT} under conventions.except."
             )
         if replace:
             raise Refused("--replace is not allowed when pushing the head branch")
@@ -256,8 +256,8 @@ def push_tag(tag: str, repo: str | os.PathLike[str] | None = None) -> TagPushed:
     )
     if push_urls(remote, config, repo=repo).lines != [destination]:
         raise Refused(
-            f"could not pin {remote} to its push destination; "
-            "tag publication requires Git 2.46 or newer"
+            f"could not pin {remote} to its push destination\n"
+            "Tag publication requires Git 2.46 or newer."
         )
     result = TagPushed(tag, remote, destination, object)
     try:

@@ -528,7 +528,7 @@ across the box, so a reason has the terminal's width and not a last column's.
 A reason that is a string is prose and wraps to `render.columns`; one that is
 a `Cell` is a command or a path and is never broken, widening the box when it
 must, so it pastes back. `prune.details` builds them from the row's `Fact`s:
-the evidence, each protection, each of a fact's commands on its own line,
+the evidence, each protection, its advice, each of its commands on its own line,
 and `needs:` once, last. The JSON `protections` keep the one-line wording
 with `; pass --delete ...`, which the prune skill reads. The worktree's path
 is in `--json` and the removal disclosure, not in the box. `render.ruled`
@@ -559,8 +559,16 @@ Every message on stderr goes through `render.fail`, `render.warn` or
 each leads with its symbol, `✗`, `⚠` or `→`, and its first line makes flags
 and quoted commands bold, paths dim and shas yellow. A path is a word that
 starts with `/`, `~/`, `./` or `../`, taken whole, so a directory named `-x`
-is not a flag and a uuid inside one is not a sha. A failure prints every line
-red; a warning or a note dims the lines after its first.
+is not a flag and a uuid inside one is not a sha. The lines after the first
+are indented four columns: a failure leaves them in the terminal's own colour,
+a warning or a note dims them.
+
+The first line says what happened and nothing else. What to do about it, and
+each command to run, go through `render.advise`: the advice in a paragraph of
+its own, each command alone on an indented line, bold cyan. A sentence that
+runs on into a command cannot be read at a glance or pasted. `prune.refusal`
+lays out why `gw remove` and `gw branch prune` keep a named target from its
+`Fact`s, one paragraph a reason.
 
 A branch name is wrapped in `render.branch` and a ref such as `origin/main` in
 `render.ref` where the message is built, since no pattern tells a branch from

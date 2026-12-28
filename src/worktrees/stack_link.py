@@ -109,8 +109,8 @@ def link(numbers: list[int]) -> dict:
             )
     if linked and current[-linked:] != numbers[:linked]:
         raise Refused(
-            f"#{numbers[linked - 1]} is not the top of stack {stacks[0]}; "
-            f"its top is #{current[-1]}, and pull requests join a stack only there"
+            f"#{numbers[linked - 1]} is not the top of stack {stacks[0]}\n"
+            f"Its top is #{current[-1]}, and pull requests join a stack only there."
         )
 
     if not linked:
@@ -141,7 +141,7 @@ def link(numbers: list[int]) -> dict:
         raise Refused(
             f"GitHub answered with stack {result['number']} holding "
             + " ".join(f"#{n}" for n in members)
-            + "; read it before linking again"
+            + "\nRead it before linking again."
         )
     return {
         "stack": result["number"],

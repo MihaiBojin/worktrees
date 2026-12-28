@@ -1115,7 +1115,9 @@ def test_remove_without_a_terminal_assesses_and_removes_nothing(world):
     p = run(world, "gw remove", "topic")
     assert p.returncode == 0, p.stderr
     assert "VERDICT" in p.stdout and "| topic " in p.stdout
-    assert f"gw remove {shlex.quote(str(path))} --yes removes it" in p.stderr
+    assert (
+        f"To remove it, run:\n\n    gw remove {shlex.quote(str(path))} --yes\n"
+    ) in p.stderr
     # A bare path on stdout is what the gw function changes into.
     assert not any(line == str(path) for line in p.stdout.splitlines())
     assert path.exists()
@@ -1124,7 +1126,7 @@ def test_remove_without_a_terminal_assesses_and_removes_nothing(world):
     assert quiet.returncode == 0, quiet.stderr
     # The box alone: the header, the one row and its reason, and four rules.
     assert quiet.stdout.count("\n") == 7
-    assert "removes it" not in quiet.stderr
+    assert "To remove it" not in quiet.stderr
 
 
 @pytest.mark.parametrize("terminal", [False, True])
