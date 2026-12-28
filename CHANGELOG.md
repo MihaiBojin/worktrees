@@ -18,6 +18,12 @@ not in here, whatever it cost to build.
 A release closes with a `### Choices` section when a decision in it is worth
 the reader's time: what was chosen, and what the alternative failed to do.
 
+## 0.25.1 - 2026-12-28
+
+### Fixed
+
+`gw remove`, `gw prune` and `gw branch prune` no longer hold back a squash-merged branch for commits whose lines a later commit on the same branch rewrote. Those commits used to need `--delete reflog`, although the branch had landed. A commit reset away before the squash, or made on top of the merged tip, still needs it.
+
 ## 0.25.0 - 2026-12-26
 
 ### Added
