@@ -93,8 +93,12 @@ alter the head's tree. `git merge-tree --write-tree --merge-base` answers
 the second, which frees an amended draft whose change landed under a
 different patch-id. A conflict, including a later head edit to the same
 lines, keeps the commit, and so does Git before 2.40, which lacks
-`--merge-base`. Under `--keep-branch` only
-the worktree's reflog goes. Those commits hold the row back with a
+`--merge-base`. A commit goes with its branch when the head has that branch
+as one squash: the combined patch of the commit, or of a listed descendant,
+from its merge base has the patch-id of a head commit. That covers text a
+later commit on the branch rewrote. A commit reset away before the squash, or
+made on top of the merged tip, stays listed. Under `--keep-branch` only
+the worktree's reflog goes. The listed commits hold the row back with a
 protection naming `git show SHA` for each, and `--delete reflog` lifts it.
 
 Squash proof and the reflog check compare patch-ids from

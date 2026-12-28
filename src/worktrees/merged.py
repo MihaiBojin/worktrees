@@ -92,6 +92,7 @@ class _Proofs:
             "proof": lambda v: v is None or _proof(v) is not None,
             "change": lambda v: isinstance(v, bool),
             "stack": lambda v: isinstance(v, bool),
+            "squashed": lambda v: isinstance(v, bool),
         }
         for kind, check in valid.items():
             entries = found.get(kind)
@@ -333,11 +334,22 @@ def squash_matches(
     if head_tree and head_tree.out.strip() == tree.out.strip():
         return True
 
-    patch = combined_patch(base.out.strip(), ref, repo=repo).out
-    ids = patch_ids(input=patch, repo=repo).lines
-    if not ids:
+    return _patch_landed(base.out.strip(), ref, head, repo, upstream)
+
+
+def _patch_landed(
+    base: str,
+    tip: str,
+    head: str,
+    repo: str | os.PathLike[str] | None,
+    upstream: dict[str, set[str]] | None,
+) -> bool:
+    """The combined patch from the merge base `base` to `tip` is one of the
+    head's. An empty patch is not: its commits can hold reverted work."""
+    if not base:
         return False
-    return ids[0].split()[0] in _upstream_ids(base.out.strip(), head, repo, upstream)
+    ids = patch_ids(input=combined_patch(base, tip, repo=repo).out, repo=repo).lines
+    return bool(ids) and ids[0].split()[0] in _upstream_ids(base, head, repo, upstream)
 
 
 def _upstream_ids(
@@ -502,15 +514,22 @@ def reflog_only(
 
     `lose` names the commits of the reflogs a removal deletes, `keep` those of
     the reflogs it leaves. A commit counts as in the head when `change_in`
-    says so; one this partial clone cannot read counts as
-    missing.
+    says so, or when it is part of a branch the head has as one squash: itself
+    or a descendant among these commits is the tip whose combined patch
+    landed. One this partial clone cannot read counts as missing.
     """
     commits = unreachable(lose, keep, repo=repo).lines if lose else []
+    left = commits
     try:
         left = [c for c in commits if not change_in(c, head, repo, upstream)]
+        if left:
+            # Every commit is asked, since the tip's own change is often in
+            # the head and so not in `left`.
+            tips = [c for c in commits if _squashed(c, head, repo, upstream)]
+            outside = unreachable(left, keep + tips, repo=repo).lines if tips else left
+            left = [c for c in left if c in outside]
     except MissingObjects:
         lacking.set()
-        left = commits
     if not left:
         return ()
     return tuple(
@@ -519,6 +538,25 @@ def reflog_only(
             line.partition("\0") for line in subjects(left, repo=repo).lines
         )
     )
+
+
+def _squashed(
+    commit: str,
+    head: str,
+    repo: str | os.PathLike[str] | None,
+    upstream: dict[str, set[str]] | None,
+) -> bool:
+    """The commit is the tip of a branch the head has as one squash.
+
+    `squash_matches` also takes a tree equal to the head's, which says nothing
+    about the commits below: a branch can add work and revert it.
+    """
+
+    def ask() -> bool:
+        base = merge_base(head, commit, repo=repo).value
+        return _patch_landed(base, commit, head, repo, upstream)
+
+    return bool(_saved("squashed", commit, head, repo, ask))
 
 
 def change_in(
