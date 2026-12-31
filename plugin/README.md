@@ -137,7 +137,7 @@ to find your own reviews across repositories without enrolling them.
 | --- | --- | --- |
 | Publish and queue this change | `/worktrees:ship-it --queued` | `$worktrees:ship-it --queued` |
 | Process the queue once | `/worktrees:queued once` | `$worktrees:queued once` |
-| Watch every five minutes | `/worktrees:queued loop 300` | `$worktrees:queued loop 300` |
+| Watch every five minutes | `/worktrees:queued loop 5m` | `$worktrees:queued loop 5m` |
 | Request a client schedule | `/worktrees:queued schedule 5m` | `$worktrees:queued schedule 5m` |
 
 A watch lasts for the session. A schedule needs a client scheduler.

@@ -23,6 +23,7 @@
       "Bash(gw q label *)",
       "Bash(gw q scope *)",
       "Bash(gw q merge *)",
+      "Bash(gw q run *)",
       "Bash(glab ci retry *)"
     ]
   }

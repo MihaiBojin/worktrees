@@ -54,7 +54,7 @@ prefix_rule(
     justification="ship-it reads and reruns CI",
 )
 prefix_rule(
-    pattern=["gw", "q", ["label", "scope", "merge"]],
+    pattern=["gw", "q", ["label", "scope", "merge", "run"]],
     decision="allow",
     justification="Mark reviews and process the allowed queue",
 )

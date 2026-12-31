@@ -1319,6 +1319,15 @@ def run_merge_ready(args: argparse.Namespace) -> int:
     return 0
 
 
+def _queue_interval(value: str) -> int:
+    import re
+
+    match = re.fullmatch(r"([0-9]+)([smh])", value)
+    if not match:
+        raise argparse.ArgumentTypeError("use a duration such as 30s, 5m or 1h")
+    return int(match[1]) * {"s": 1, "m": 60, "h": 3600}[match[2]]
+
+
 def _queue_flags(command: str, p: argparse.ArgumentParser) -> None:
     p.add_argument("--json", action="store_true", help="print a JSON report")
     if command == "repos":
@@ -1336,7 +1345,10 @@ def _queue_flags(command: str, p: argparse.ArgumentParser) -> None:
 
         p.add_argument("numbers", nargs="*", type=_review_number, metavar="NUMBER")
         p.add_argument(
-            "--all", action="store_true", help="label all open reviews in the checkout"
+            "-a",
+            "--all",
+            action="store_true",
+            help="label all open reviews in the checkout",
         )
         for label in LABELS:
             p.add_argument(
@@ -1348,8 +1360,17 @@ def _queue_flags(command: str, p: argparse.ArgumentParser) -> None:
             )
     else:
         p.add_argument("--repo", help="limit this run to one allowed HOST/OWNER/REPO")
-        p.add_argument(
+        interval = p.add_mutually_exclusive_group()
+        interval.add_argument(
+            "--every",
+            dest="interval",
+            type=_queue_interval,
+            metavar="DURATION",
+            help="repeat after each pass, for example 30s, 5m or 1h",
+        )
+        interval.add_argument(
             "--watch",
+            dest="interval",
             type=int,
             metavar="SECONDS",
             help="repeat after this many seconds",
@@ -1387,8 +1408,11 @@ def run_queue(args: argparse.Namespace) -> int:
             raise _Stop("name reviews or pass --all and select at least one label", 2)
         if {"queued", "donotqueue"} <= set(args.labels):
             raise _Stop("choose --queued or --donotqueue", 2)
-    elif command == "merge" and args.watch is not None and args.watch < 1:
-        raise _Stop("--watch needs a positive interval in seconds", 2)
+    elif command == "run" and args.interval is not None:
+        import threading
+
+        if not 0 < args.interval <= threading.TIMEOUT_MAX:
+            raise _Stop("use a positive interval within the system timer limit", 2)
     if sync.offline() and not (command == "repos" and args.action != "allow"):
         raise Refused(f"gw q {command} needs the forge and {sync.OFFLINE} is set")
     if command == "repos":
@@ -1407,7 +1431,7 @@ def run_queue(args: argparse.Namespace) -> int:
     if command == "label":
         project = queue_policy.Project(queued.current())
         return report(queued.mark(project, args.numbers, args.labels))
-    for rows in queued.passes(args.watch, args.repo):
+    for rows in queued.passes(args.interval, args.repo):
         code = report(rows)
         if code:
             return code
@@ -2311,6 +2335,46 @@ def _guide() -> int:
     return 0
 
 
+def run_aliases(args: argparse.Namespace) -> int:
+    """List the shortcuts both shell plugins ship, even outside a checkout."""
+    groups = {
+        "Worktrees": ("add", "list", "select-main"),
+        "Branches": ("branch create", "branch status", "branch prune"),
+        "Sync and push": ("sync", "fast-forward", "push"),
+        "Cleanup": ("remove", "prune"),
+        "PR queue": ("q scope", "q label", "q repos", "q run"),
+        "Help": ("aliases",),
+    }
+    descriptions = {
+        "gwr!": "remove without the usual prompt",
+        "gwrk!": "remove the worktree and keep its branch",
+        "gwp": "assess and prune worktrees",
+        "gwp!": "prune eligible worktrees without asking",
+        "gwpa": "allow all deletion categories",
+        "gwpa!": "allow all categories and skip prompts",
+        "gwqa": "queue a PR for merging",
+        "gwqd": "exclude a PR from queue processing",
+        "gwql": "list allowed repositories",
+    }
+    commands = dict(command_rows())
+    sections = []
+    for title, paths in groups.items():
+        rows: list[Row] = []
+        for path in paths:
+            command = commands[path]
+            for name, words in shortcuts(path, command):
+                rows.append(
+                    (
+                        Cell("  " + name, BOLD + GREEN),
+                        Cell(" ".join(words), DIM),
+                        descriptions.get(name, command.about),
+                    )
+                )
+        sections.append(render.out(title.upper(), BOLD + BLUE) + "\n" + table(rows))
+    print("\n\n".join(sections))
+    return 0
+
+
 def shortcuts(path: str, command: _Command) -> list[tuple[str, list[str]]]:
     """Each shortcut the shell plugins define for this command, with the
     words it runs: `gwp!` runs `gw prune --yes`."""
@@ -2453,10 +2517,12 @@ def _add_group_flags(group: str, p: argparse.ArgumentParser) -> None:
     for name, command in _GROUPS[group].items():
         child = subs.add_parser(
             name,
+            aliases=command.aliases,
             help=command.about,
             description=command.description,
             epilog=_shortcuts_epilog(f"{group} {name}", command),
         )
+        child.set_defaults(subcommand=name)
         if command.flags:
             command.flags(child)
 
@@ -2596,27 +2662,39 @@ _CHECK_COMMANDS: dict[str, _Command] = {
 
 # The commands whose first word picks one of several.
 _QUEUE_COMMANDS = {
-    name: _Command(run_queue, functools.partial(_queue_flags, name), about, description)
-    for name, about, description in (
+    name: _Command(
+        run_queue,
+        functools.partial(_queue_flags, name),
+        about,
+        description,
+        shortcuts=bindings,
+        aliases=("merge",) if name == "run" else (),
+    )
+    for name, about, description, bindings in (
         (
             "scope",
             "show open reviews and queue labels",
             "List open reviews in allowed repositories or find your own.",
+            {"gwq": ""},
         ),
         (
             "repos",
             "manage the worker's allowed repositories",
             "Allow a repository for this account, revoke it or list targets.",
+            {"gwql": "list"},
         ),
         (
             "label",
             "mark one or more reviews for processing",
             "Add queue labels to named reviews or all open reviews in this repository.",
+            {"gwqa": "--queued", "gwqd": "--donotqueue"},
         ),
         (
-            "merge",
-            "process explicitly queued reviews",
-            "Process queued reviews, oldest eligible review first.",
+            "run",
+            "process the queue and merge ready PRs",
+            "Process queued reviews, oldest eligible review first. "
+            "Finish the pass and exit 1 if repairs are needed.",
+            {"gwqrun": ""},
         ),
     )
 }
@@ -2624,6 +2702,13 @@ _GROUPS = {"branch": _BRANCH_COMMANDS, "check": _CHECK_COMMANDS, "q": _QUEUE_COM
 
 
 _COMMANDS: dict[str, _Command] = {
+    "aliases": _Command(
+        run_aliases,
+        None,
+        "list shell shortcuts by group",
+        "Show the shortcuts the fish and zsh plugins define and what each runs.",
+        shortcuts={"gwh": ""},
+    ),
     "sync": _Command(
         run_sync,
         _add_sync_flags,
@@ -3013,7 +3098,7 @@ def _dispatch(p: argparse.ArgumentParser, argv: list[str]) -> int:
             run_q,
         )
         if (
-            run not in (run_version, run_sync, *live)
+            run not in (run_version, run_aliases, run_sync, *live)
             and not getattr(args, "explain", False)
             and not getattr(args, "complete", False)
             and not (hasattr(args, "name") and not args.name)

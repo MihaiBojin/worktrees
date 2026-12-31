@@ -30,7 +30,7 @@ for contributions to external projects.
 ## Register reviews
 
 In the target repository's checkout, supply one or more review numbers or
-`--all` for all currently open reviews. Each command adds the selected
+`-a` or `--all` for all currently open reviews. Each command adds the selected
 labels and verifies them. Remove a label on the forge to lift its hold.
 
 ```console
@@ -56,8 +56,8 @@ a worker saw this commit. Only a merge receipt confirms that it landed.
 ## Process the queue
 
 ```console
-gw q merge --json
-gw q merge --repo github.com/owner/repo --watch 300 --json
+gw q run --json
+gw q run --repo github.com/owner/repo --every 5m --json
 ```
 
 Without a filter, each pass scans all allowed repositories. `--repo`
@@ -88,7 +88,15 @@ other eligible reviews before returning for help.
 | 2 | Invalid arguments. |
 | 3 | A worker error or failed, refused or uncertain submission. Verify the forge outcome before retrying. |
 
-`--watch SECONDS` sleeps between successful passes. Stop it with Ctrl-C.
+Run `gwqrun` in fish or zsh for one pass. `gwqrun --every 5m` starts
+immediately and waits five minutes after each successful pass. Use a
+positive whole number with `s`, `m` or `h`, such as `30s`, `5m` or `1h`.
+The worker exits on errors or repairs. Press Ctrl-C to stop it sooner.
+Existing `gw q merge --watch 300` commands still work.
+
+Run `gwh` for the [queue shortcuts](../../README.md#queue-shortcuts) and
+the other commands the plugins provide.
+
 The CLI never calls a model or edits a checkout. The
 [queued skill](../../plugin/skills/queued/SKILL.md) handles repairs in
 trusted checkouts, returns fixed heads for fresh checks and flags possible
@@ -96,8 +104,8 @@ behavior changes with `worktrees:askahuman`.
 
 | Client | Session watch | Scheduled single passes |
 | --- | --- | --- |
-| Claude Code | `/worktrees:queued loop 300` | `/worktrees:queued schedule 5m` |
-| Codex | `$worktrees:queued loop 300` | `$worktrees:queued schedule 5m` |
+| Claude Code | `/worktrees:queued loop 5m` | `/worktrees:queued schedule 5m` |
+| Codex | `$worktrees:queued loop 5m` | `$worktrees:queued schedule 5m` |
 
 A schedule needs the client's scheduler and its permissions. Each tick
 runs a single pass. Supply a repository and deadline to limit the run.

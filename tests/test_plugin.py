@@ -116,6 +116,7 @@ MUTATIONS = (
     "gw q label 1 --queued",
     "gw q repos allow github.com/o/r",
     "gw q merge --json",
+    "gw q run --json",
     "gh pr merge 1",
     "gh pr update-branch 1",
     "gh run rerun 1",
@@ -492,6 +493,7 @@ def test_ship_it_preapproves_publishing_alone() -> None:
         "gh pr merge 41 --admin",
         "glab mr merge 41",
         "gw q merge --json",
+        "gw q run --json",
         "gw q repos allow github.com/o/r",
         "gh stack link parent child --open",
     ):
@@ -674,7 +676,7 @@ def test_rules_cover_ship_it_and_authorized_direct_pushes() -> None:
         for tool in _tools(SHIP_IT)
         if (found := re.fullmatch(r"Bash\((.+?)(?::\*)?\)", tool))
     }
-    assert set(allow) <= tools | {"git push", "gw q scope", "gw q merge"}
+    assert set(allow) <= tools | {"git push", "gw q scope", "gw q merge", "gw q run"}
     for publishing in (
         "git commit",
         "gw push",
@@ -687,6 +689,7 @@ def test_rules_cover_ship_it_and_authorized_direct_pushes() -> None:
         "glab mr update",
         "gw q label",
         "gw q merge",
+        "gw q run",
         "glab ci retry",
         "gw fast-forward",
         "gw branch create",
@@ -818,6 +821,7 @@ def test_codex_rules_allow_authorized_pushes(command: str) -> None:
         ("gw fast-forward --continue --json", "allow"),
         ("gw merge 41 --match-head-commit abc --json", "allow"),
         ("gw q merge --json", "allow"),
+        ("gw q run --every 5m --json", "allow"),
         ("gw q label 41 --queued", "allow"),
         ("gw q repos allow github.com/o/r", None),
         ("glab mr merge 41", None),

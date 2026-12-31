@@ -6,7 +6,7 @@ import os
 import pytest
 from conftest import env_for
 from test_cli import run
-from test_shims import _drive, _fake
+from test_shims import SHORTCUTS, _drive, _fake
 
 
 @pytest.mark.parametrize("suffix", [(), ("--table",), ("--json",)])
@@ -75,8 +75,35 @@ def test_root_help_prints_the_full_guide_outside_a_repository(world, entry, flag
     assert "gw list is the default" not in p.stdout
     assert "gw list (l) [QUERY]" in p.stdout
     assert "gwpa!" in p.stdout and "gwl" in p.stdout
-    assert "gwh" not in p.stdout
+    assert "gwh" in p.stdout and "gw aliases" in p.stdout
     assert "gw help" not in p.stdout
+
+
+@pytest.mark.parametrize("shell", ["fish", "zsh"])
+def test_gwh_lists_every_shortcut_in_groups_outside_git(world, shell):
+    p, cwd = _drive(shell, world.cli_bin, ["gwh"], world.root, env_for(world))
+    assert p.returncode == 0, p.stderr
+    expected = run(world, "gw", "aliases", at=world.root)
+    assert p.stdout.decode() == expected.stdout
+    assert cwd == os.fsencode(world.root.resolve())
+    assert b"\x1b" not in p.stdout
+    lines = expected.stdout.splitlines()
+    assert max(map(len, lines)) <= 80
+    assert [s for s in lines if s and not s.startswith(" ")] == [
+        "WORKTREES",
+        "BRANCHES",
+        "SYNC AND PUSH",
+        "CLEANUP",
+        "PR QUEUE",
+        "HELP",
+    ]
+    rows = [s.split() for s in lines if s.startswith(" ")]
+    assert sorted(row[0] for row in rows) == sorted(SHORTCUTS)
+    for name, *words in rows:
+        expansion = SHORTCUTS[name]
+        assert words[: len(expansion)] == expansion
+        assert words[len(expansion) :]
+    assert "queue a PR for merging" in expected.stdout
 
 
 @pytest.mark.parametrize("shell", ["fish", "zsh"])

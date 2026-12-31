@@ -140,10 +140,30 @@ describes its flags. The guides cover these tasks:
 | [`gw merge NUMBER...`](docs/commands/merge.md) | Squash checked GitHub pull requests, native stacks or one GitLab merge request |
 | [`gw stack-link NUMBER...`](docs/commands/stack-link.md) | Link a GitHub pull request to its open parents or link a list in order |
 | [`gw check config`](docs/commands/check-config.md) | Check repository and plugin configuration |
+| `gw aliases` | Show every fish and zsh shortcut by group |
 | `gw version` | Print the installed version |
 
-A shortcut such as `gwa` is a shell function that calls `gw add`. Only `gw`
-and `worktrees` are installed as executables.
+Run `gwh` in fish or zsh to see the shortcuts, the commands they run
+and a short description of each action. `gw aliases` prints the same list
+without a shell plugin. Only `gw` and `worktrees` are installed as executables.
+
+### Queue shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `gwq` | Show open reviews and queue labels |
+| `gwq --mine` | Find your open reviews across repositories |
+| `gwqa 42` | Queue a PR for merging |
+| `gwqa -a` or `gwqa --all` | Queue all open PRs in this repository for merging |
+| `gwqd 42` | Exclude a PR from queue processing |
+| `gwql` | List allowed repositories |
+| `gwqrun` | Process the queue once and merge ready PRs |
+| `gwqrun --every 5m` | Repeat after each successful pass with a five-minute pause |
+
+[Allow a repository](docs/commands/q.md) on the worker before running
+the queue. The worker finishes the pass and reports any reviews that need
+repairs. The [queued skill](plugin/README.md#process-queued-reviews)
+can handle those repairs and resume processing.
 
 ## Assess and remove
 

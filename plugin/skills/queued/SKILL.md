@@ -20,7 +20,7 @@ allowed-tools:
 
 # Process queued reviews
 
-Check `gw q --help` on the worker. If missing, report that the installed CLI
+Check `gw q run --help` on the worker. If missing, report that the installed CLI
 needs updating. Use the user's client permissions. Never bypass a refusal.
 
 ## Select the scope
@@ -37,8 +37,8 @@ Verify the checkout's default remote against the requested target. For
 | Queue one or several reviews | `gw q label NUMBER --queued --json` with the named numbers |
 | Queue every open review here | `gw q label --all --queued --json` only for an explicit batch |
 | Exclude a review or veto automated merging | `gw q label NUMBER --donotqueue --json` or `gw q label NUMBER --donotmerge --json` |
-| Process the queue once | `gw q merge --json` |
-| Watch the queue | `gw q merge --watch 300 --json` |
+| Process the queue once | `gw q run --json` |
+| Repeat queue passes | `gw q run --every 5m --json` |
 
 Label requests end after readback. Report the URL and **queued, pickup
 unconfirmed**. Only a pickup comment on that SHA confirms acceptance.
@@ -54,11 +54,13 @@ Use [ci-checks](../ci-checks/SKILL.md) for monitoring alone.
 
 ## Run or schedule
 
-`$worktrees:queued loop 300` in Codex and `/worktrees:queued loop 300` in
-Claude Code start the watch above. Use the requested positive interval in
-seconds, default 300. For a single repository append `--repo REPO` to
-every queue pass. Check `gw q repos list --json` first. Use one designated
-worker. Never start a second worker or assume another machine is online.
+`$worktrees:queued loop 5m` in Codex and `/worktrees:queued loop 5m` in
+Claude Code start the worker with `--every`. Use a positive whole number
+followed by `s`, `m` or `h`, default `5m`. Treat a bare number supplied
+to the skill as seconds, so `loop 300` passes `--every 300s`. For one
+repository append `--repo REPO` to every queue pass. Check
+`gw q repos list --json` first. Use one designated worker. Never start a
+second worker or assume another machine is online.
 The local worker lock prevents overlap. The watch exits after reporting
 actionable rows. Stop it on cancellation or expiry.
 
@@ -66,7 +68,7 @@ For `$worktrees:queued schedule 5m` or `/worktrees:queued schedule 5m`,
 use the client's scheduler on the requested machine. Schedule one invocation
 of this skill in **once** mode per interval with the same account, trusted
 checkout, repository restriction and deadline. Each tick runs one
-`gw q merge --json` pass and handles its report. Never nest a watch in a
+`gw q run --json` pass and handles its report. Never nest a watch in a
 schedule. Verify the schedule and report its ID, cadence, lifetime and how
 to stop it. If scheduling is unavailable, say so. A session loop ends with
 the session. Without a deadline use the scheduler’s normal lifetime and report it.

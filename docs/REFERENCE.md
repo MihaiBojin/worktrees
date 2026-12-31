@@ -20,7 +20,8 @@ output streams. [The README](../README.md) covers installation and a tour.
 | `gw push` | `gwpu` | [push](commands/push.md) |
 | `gw check ci` | | [check ci](commands/check-ci.md) |
 | `gw ci-retry` | | [ci-retry](commands/ci-retry.md) |
-| `gw q scope`, `gw q repos`, `gw q label`, `gw q merge` | | [queue](commands/q.md) |
+| `gw q scope`, `gw q repos`, `gw q label`, `gw q run` | `gwq`, `gwql`, `gwqa`, `gwqd`, `gwqrun` | [queue](commands/q.md) |
+| `gw aliases` | `gwh` | [shortcuts](../README.md#queue-shortcuts) |
 | `gw merge-ready` | | [merge-ready](commands/merge-ready.md) |
 | `gw merge` | | [merge](commands/merge.md) |
 | `gw stack-link` | | [stack-link](commands/stack-link.md) |
@@ -491,7 +492,7 @@ Its string fields are `tag`, `remote`, `destination`, `object`, `pushed`,
 when that inspection fails. Local tag and remote configuration refusals happen
 before a result exists.
 
-`gw merge`, `gw q merge` and `gw merge-ready` record merge results as `merge.outcome` with
+`gw merge`, `gw q run` and `gw merge-ready` record merge results as `merge.outcome` with
 `number`, a number, `head`, the SHA it was asked to merge at, and the fields
 of [its `--json` result](commands/merge.md): `status` and `message`,
 strings, `sha` and `uuid`, strings or null, `pr`, an object, and
@@ -620,7 +621,7 @@ print the head line, and a head that does not resolve is named in it. JSON provi
 hold whatever `WORKTREES_SYNC_TTL` says, so a longer TTL lets the age
 warning print before the next sync is due.
 
-Every command except `gw sync`, `gw version`, `gw list`, `gw fast-forward`,
+Every command except `gw sync`, `gw version`, `gw aliases`, `gw list`, `gw fast-forward`,
 `gw push`, `gw update`, `gw check ci`, `gw ci-retry`, `gw q`, `gw merge-ready`, `gw merge`, `gw stack-link`, `gw check config`, help and completion runs sync first when one is due: the default remote's
 refs time is null, or at least `WORKTREES_SYNC_TTL` seconds old. The TTL is 300 when the variable is unset or
 empty, takes whole seconds with `0` meaning every command, and anything else
@@ -705,7 +706,7 @@ verbose fails before mutation. The commands accept these output flags:
 | --- | --- | --- |
 | `gw sync`, `gw prune`, `gw remove`, `gw branch prune`, `gw add`, `gw branch create`, `gw fast-forward`, `gw push` | yes | yes |
 | `gw branch status` | yes | no |
-| `gw list`, `gw select-main` | no | no |
+| `gw list`, `gw select-main`, `gw aliases` | no | no |
 | `gw check ci` | no | yes |
 | `gw ci-retry` | no | yes |
 | `gw q` commands | no | no |
@@ -731,7 +732,7 @@ verbose fails before mutation. The commands accept these output flags:
 | `gw ls`, `gw NAME` | `gw list`, `gw list NAME` |
 | `gw ci-checks`, `gw ci` | `gw check ci` |
 | `gw preflight` | `gw check config` |
-| `gwh`, `gw help`, `gw h` | `gw --help` or `gw -h` |
+| `gwh` as full help, `gw help`, `gw h` | `gw --help` or `gw -h` for full help. `gwh` lists shortcuts. |
 | a `--json` listing as an array, `.[]` | `gw list --json` object, `.worktrees[]` |
 
 Unused and closed rows require explicit permission. `main` and `master`
