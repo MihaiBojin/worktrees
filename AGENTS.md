@@ -356,8 +356,9 @@ by default only one it created, through `gw remove` from the main checkout.
 
 The plugin carries the release version in three manifests, and
 `scripts/bump_version.py` stamps all three. `plugin/plugin.json` is the
-portable manifest, the Claude one with only the fields Agent Plugins v1 names;
-the same test holds it to that.
+portable manifest. It carries the Claude metadata and the Codex hook path
+under `extensions.com.openai.hooks`. Keep that path in sync with
+`.codex-plugin/plugin.json`, since Codex reads the root manifest first.
 
 The repository root is a marketplace named `worktrees`, one catalog a
 client, whose one entry is `./plugin`: `worktrees@worktrees`. Neither

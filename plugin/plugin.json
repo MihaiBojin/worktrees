@@ -20,5 +20,10 @@
     "rebase",
     "prune",
     "squash-merge"
-  ]
+  ],
+  "extensions": {
+    "com.openai": {
+      "hooks": "./hooks/codex.json"
+    }
+  }
 }
