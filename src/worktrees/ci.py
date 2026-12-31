@@ -32,7 +32,7 @@ GRACE = 2 * 60
 _GITHUB_FIELDS = (
     "number,url,state,isDraft,headRefOid,headRefName,baseRefName,"
     "headRepository,headRepositoryOwner,isCrossRepository,mergeable,"
-    "mergeStateStatus,statusCheckRollup,commits"
+    "mergeStateStatus,statusCheckRollup,commits,reviewDecision,autoMergeRequest"
 )
 _CONCLUSION = {
     "SUCCESS": "pass",
@@ -188,6 +188,8 @@ def _github(selector: str, repository: str, repo) -> dict:
             "source": f"{owner}/{name}" if owner and name else "",
             "mergeable": _text(row, "mergeable") or "UNKNOWN",
             "mergeStateStatus": _text(row, "mergeStateStatus") or "UNKNOWN",
+            "reviewDecision": row.get("reviewDecision"),
+            "autoMerge": row.get("autoMergeRequest") is not None,
             "trailers": _github_trailers(row, repo),
         },
         "checksState": state(checks),

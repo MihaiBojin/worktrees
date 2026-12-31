@@ -10,6 +10,9 @@ The snapshot's `pr.headSha` identifies the commit the checks describe.
 `stale: true` means the review moved during the read and forces `unknown`.
 Read again before acting on it.
 
+On GitHub, `pr.reviewDecision` gives the review decision when available.
+`pr.autoMerge` is true when GitHub has an auto-merge request for the PR.
+
 ## Commit trailers
 
 `pr.trailers` is an array of strings. Git parses each commit message with

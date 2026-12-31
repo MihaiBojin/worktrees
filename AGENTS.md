@@ -260,7 +260,7 @@ watching. A shortcut has no completion file of its own.
 
 ## The agent plugin reads `--json`
 
-`plugin/` ships with the CLI: six skills, each a directory under
+`plugin/` ships seven skills with the CLI, each a directory under
 `plugin/skills/` named as its command is, `/worktrees:<name>` in Claude Code
 and `$worktrees:<name>` in Codex. Skills call `gw` from `$PATH`; nothing
 assumes a plugin root or a checkout at a known path.
@@ -269,6 +269,7 @@ assumes a plugin root or a checkout at a known path.
 | --- | --- |
 | `fast-forward` | `gw fast-forward --autostash --json`, then each rebase conflict until the branch is level |
 | `ci-checks` | `gw check ci --json`, `--wait` to wait without polling |
+| `merge` | `gw merge-ready` for existing GitHub PRs, once or periodically. Only `repair` rows go to the agent for a fix. |
 | `describe-pr` | checks a review's title and body against its diff, and edits them |
 | `prune` | `gw prune --json` and `gw branch status --json`, then the removals approved |
 | `ship-it` | ships branches or numbered reviews through CI and merge, syncs the head checkout, then deletes the local branches it merged. `--update=merge` selects `gw update` and `gw push --ff-only`. Repositories whose `.releasetools.yaml` sets `release_tag_by: user` use the installed `release:tag` for exact version tags on confirmed merge SHAs. |
@@ -598,7 +599,7 @@ when eight threads are asking at once.
 `gw sync` fetches every remote with `--prune --tags --no-prune-tags`, the
 default first, updates the default remote's HEAD and queries the forge for
 every local branch tip on eight threads. Every other command but
-`gw version`, `gw list`, `gw check ci`, `gw ci-retry`, `gw merge`, `gw stack-link`,
+`gw version`, `gw list`, `gw check ci`, `gw ci-retry`, `gw merge-ready`, `gw merge`, `gw stack-link`,
 `gw check config`, `gw fast-forward`, `gw update`, `gw push`, help and completion runs the
 same `sync.run` first when
 `sync.due` says so: the default remote's refs time is null or at least

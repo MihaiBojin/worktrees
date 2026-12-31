@@ -57,7 +57,7 @@ def _require_head() -> R.Head:
     return resolved
 
 
-def _json(value: dict | list, *, indent: int = 2) -> str:
+def _json(value: dict | list, *, indent: int | None = 2) -> str:
     import json
 
     from . import sync
@@ -1268,6 +1268,54 @@ def run_ci_retry(args: argparse.Namespace) -> int:
     for job in result["jobs"]:
         why = "no runner" if job["noRunner"] else job["conclusion"]
         print(f"{job['name']}: {why} {job['link']}")
+    return 0
+
+
+def _add_merge_ready_flags(p: argparse.ArgumentParser) -> None:
+    p.add_argument(
+        "numbers",
+        nargs="*",
+        type=_review_number,
+        metavar="NUMBER",
+        help="the open pull requests to process",
+    )
+    p.add_argument("--all", action="store_true", help="process all open pull requests")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--wait", action="store_true", help="wait for this set of reviews"
+    )
+    mode.add_argument(
+        "--watch",
+        type=int,
+        metavar="SECONDS",
+        help="repeat --all after this many seconds, including new reviews",
+    )
+    p.add_argument("--json", action="store_true", help="one JSON report per pass")
+
+
+def run_merge_ready(args: argparse.Namespace) -> int:
+    from . import merge_ready, sync
+
+    if args.all == bool(args.numbers):
+        raise _Stop("gw merge-ready takes pull request numbers or --all", 2)
+    if len(set(args.numbers)) != len(args.numbers):
+        raise _Stop("name each pull request once", 2)
+    if args.watch is not None and (not args.all or args.watch < 1):
+        raise _Stop("--watch needs --all and a positive interval in seconds", 2)
+    if sync.offline():
+        raise Refused(f"gw merge-ready uses the forge, and {sync.OFFLINE} is set")
+    for report in merge_ready.passes(args.numbers, args.wait, args.watch):
+        if args.json:
+            print(_json(report, indent=None), flush=True)
+        else:
+            for row in report["results"]:
+                detail = row.get("reason") or row.get("message") or row.get("sha") or ""
+                print(f"#{row['number']} {row['status']} {detail}".rstrip(), flush=True)
+        states = {row["status"] for row in report["results"]}
+        if states.intersection({"refused", "pending", "failed"}):
+            return 3
+        if "repair" in states:
+            return 1
     return 0
 
 
@@ -2582,6 +2630,14 @@ _COMMANDS: dict[str, _Command] = {
         "other failure is reported and never rerun.",
         usage="[NUMBER]",
     ),
+    "merge-ready": _Command(
+        run_merge_ready,
+        _add_merge_ready_flags,
+        "retry CI and merge passing GitHub PRs",
+        "Merge GitHub pull requests with passing checks independently. "
+        "Use --all for open reviews and --watch to include future reviews.",
+        usage="NUMBER... | --all",
+    ),
     "merge": _Command(
         run_merge,
         _add_merge_flags,
@@ -2822,7 +2878,7 @@ def _dispatch(p: argparse.ArgumentParser, argv: list[str]) -> int:
         if run is run_prune and args.only and args.yes:
             raise _Stop("--only cannot be combined with --yes", 2)
         # Forge commands read live evidence and do not sync local refs first.
-        live = (run_check, run_ci_retry, run_merge, run_stack_link)
+        live = (run_check, run_ci_retry, run_merge_ready, run_merge, run_stack_link)
         if (
             run not in (run_version, run_sync, *live)
             and not getattr(args, "explain", False)

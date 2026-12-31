@@ -93,7 +93,8 @@ def _same_repo(row: dict, repository: str) -> bool:
     )
 
 
-def _open(repository: str) -> list[dict]:
+def open_pulls(repository: str) -> list[dict]:
+    """All open pull requests, including those from forks."""
     host, project = repository.split("/", 1)
     rows = forge.pages(
         [
@@ -107,13 +108,21 @@ def _open(repository: str) -> list[dict]:
     )
     if rows is None:
         raise Refused(f"could not list open pull requests in {repository}")
-    local = [row for row in rows if _same_repo(row, repository)]
-    for row in local:
+    for row in rows:
         if (
             row.get("state") != "open"
             or type(row.get("number")) is not int
             or row["number"] < 1
-            or not isinstance(row["head"].get("ref"), str)
+        ):
+            raise Refused("GitHub returned an unreadable open pull request")
+    return rows
+
+
+def _open(repository: str) -> list[dict]:
+    local = [row for row in open_pulls(repository) if _same_repo(row, repository)]
+    for row in local:
+        if (
+            not isinstance(row["head"].get("ref"), str)
             or not row["head"]["ref"]
             or not isinstance(row["head"].get("sha"), str)
         ):
@@ -187,9 +196,9 @@ def _chain(repository: str, top: dict) -> list[dict]:
     return rows[::-1]
 
 
-def link(numbers: list[int]) -> dict:
+def link(numbers: list[int], *, repository: str = "") -> dict:
     """Link the named PRs or discover the parents of a single PR."""
-    repository = _repository()
+    repository = repository or _repository()
     rows = [_pull(repository, number) for number in numbers]
     if len(rows) == 1:
         rows = _chain(repository, rows[0])
