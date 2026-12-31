@@ -49,11 +49,16 @@ def test_the_two_client_manifests_describe_one_plugin() -> None:
     assert not (PLUGIN / "commands").exists()
 
 
-def test_the_portable_manifest_is_the_claude_one_rewritten() -> None:
+def test_the_portable_manifest_includes_the_codex_hook_source() -> None:
     """Byte for byte what agent-plugins' sync writes, which its validator
     compares."""
     claude = _manifest(".claude-plugin/plugin.json")
-    wanted = {"$schema": SCHEMA, **{k: claude[k] for k in PORTABLE}}
+    codex = _manifest(".codex-plugin/plugin.json")
+    wanted = {
+        "$schema": SCHEMA,
+        **{k: claude[k] for k in PORTABLE},
+        "extensions": {"com.openai": {"hooks": codex["hooks"]}},
+    }
     text = (PLUGIN / "plugin.json").read_text()
     assert text == json.dumps(wanted, indent=2, ensure_ascii=False) + "\n"
 

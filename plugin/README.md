@@ -290,4 +290,6 @@ The plugin carries the version of the release it ships in.
 `.codex-plugin/plugin.json` and `plugin.json` along with every other copy, so
 a client sees an update whenever the marketplace moves to a newer tag.
 `plugin.json` is the [Agent Plugins](https://agent-plugins.org) manifest and
-holds only the fields that format names.
+declares `extensions.com.openai.hooks`. Codex reads this manifest first.
+Both manifests point to `./hooks/codex.json`. In the Codex CLI, open
+`/hooks` to review the Worktrees startup hook and trust it before use.
