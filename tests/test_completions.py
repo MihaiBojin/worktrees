@@ -138,6 +138,7 @@ def test_complete_lists_every_command_and_shorthand(world) -> None:
         ("remove", False),
         ("branch", False),
         ("check", False),
+        ("q", False),
         ("branch status", True),
         ("branch prune", True),
     ],
@@ -358,6 +359,7 @@ COMMAND_COMPLETIONS = [
     ("gw branch create", "gw branch create"),
     ("gw branch status", "gw branch status"),
     ("gw branch prune", "gw branch prune"),
+    *((f"gw q {c}", f"gw q {c}") for c in ("scope", "repos", "label", "merge")),
     ("gwp --table", "gw prune"),
     *((name, " ".join(words)) for name, words in SHORTCUTS.items()),
 ]
@@ -529,6 +531,7 @@ CANDIDATES = [
     ("gwr! ", {"one"}),
     ("gwrk! ", {"one"}),
     ("gw branch ", {"create", "prune", "status"}),
+    ("gw q ", {"scope", "repos", "label", "merge"}),
     ("gw branch status ", {"done", "main", "one"}),
     ("gwbs ", {"done", "main", "one"}),
     ("gwbp ", {"done", "main", "one"}),

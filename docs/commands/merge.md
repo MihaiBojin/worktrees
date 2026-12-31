@@ -1,4 +1,15 @@
-# Squash GitHub pull requests
+# Squash GitHub pull requests or a GitLab merge request
+
+`gw merge` reads live labels on every review it would merge immediately
+before submission. It refuses an unreadable label list, a human review
+hold or a merge veto. For `worktrees:donotmerge` it posts an abort comment
+once per head. The [queue](q.md) also checks enrollment and exclusions.
+
+On GitLab, supply one MR number. gw checks the head, pipeline, merge state
+and commit trailers and requests a squash with the reviewed SHA. The default
+subject ends in `(!NUMBER)`. A pending result needs a forge readback.
+
+## GitHub
 
 `gw merge` squashes GitHub pull requests after checking their head SHAs and
 CI, through GitHub's asynchronous merge API. A pull request in a native

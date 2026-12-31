@@ -1,4 +1,4 @@
-"""Process open GitHub pull requests independently, bottom first within a stack."""
+"""Process open reviews independently, bottom first within a stack."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from . import audit, branch_forge, ci, ci_retry, forge, pr_merge, stack_link
 from . import repo as R
 from .errors import Refused
 from .git import options
+from .queue_policy import Held, Project
 
 
 def repository() -> str:
@@ -48,10 +49,20 @@ def _queued(repo: str, number: int) -> bool:
     return queued
 
 
-def _failed(snapshot: dict) -> dict:
+def _failed(snapshot: dict, queued: bool = False) -> dict:
     pr = snapshot["pr"]
+
+    def check() -> None:
+        Project(pr["repository"]).check(
+            pr["number"], pr["headSha"], pr["baseRef"], queued=True
+        )
+
     retry = ci_retry.step(
-        pr["number"], "", "", expected=(pr["repository"], pr["headSha"])
+        pr["number"],
+        "",
+        "",
+        expected=(pr["repository"], pr["headSha"]),
+        before_rerun=check if queued else None,
     )
     state = retry["state"]
     if state in ("closed", "merged"):
@@ -64,16 +75,41 @@ def _failed(snapshot: dict) -> dict:
     return {"status": "repair", "checks": failed, "jobs": retry["jobs"]}
 
 
-def _process(snapshot: dict, default: str) -> dict:
+def _process(snapshot: dict, default: str, *, queued: bool = False) -> dict:
     pr = snapshot["pr"]
+    gitlab = pr["repository"].startswith("gitlab.")
+    if queued and not snapshot["stale"]:
+        if pr["mergeable"] == "CONFLICTING" or pr["mergeStateStatus"] in (
+            "DIRTY",
+            "CONFLICT",
+        ):
+            return {"status": "conflict"}
+        if pr["mergeStateStatus"] in ("BEHIND", "NEED_REBASE"):
+            return {"status": "rebase"}
     if snapshot["stale"] or snapshot["checksState"] == "pending":
         return {"status": "waiting", "reason": "CI is pending"}
     if snapshot["checksState"] == "failed":
-        return _failed(snapshot)
-    if pr["mergeStateStatus"] == "UNKNOWN" or pr["mergeable"] == "UNKNOWN":
+        if gitlab:
+            failed = [c for c in snapshot["checks"] if c["bucket"] == "fail"]
+            if not failed:
+                raise Refused("pipeline cancelled")
+            return {"status": "repair", "checks": failed, "jobs": []}
+        return _failed(snapshot, queued)
+    if gitlab:
+        if (
+            pr["mergeable"] != "MERGEABLE"
+            or snapshot["checksState"] != "passed"
+            or (snapshot["pipeline"] or {}).get("status") != "success"
+        ):
+            raise Refused(
+                f"GitLab merge state is {pr['mergeStateStatus']}, "
+                f"CI is {snapshot['checksState']}"
+            )
+    elif pr["mergeStateStatus"] == "UNKNOWN" or pr["mergeable"] == "UNKNOWN":
         return {"status": "waiting", "reason": "GitHub is checking mergeability"}
-    pr_merge.require_green(snapshot)
-    pr_merge._ready(snapshot, pr["headSha"])
+    else:
+        pr_merge.require_green(snapshot)
+        pr_merge._ready(snapshot, pr["headSha"])
     try:
         outcome = pr_merge.merge(
             pr["number"],
@@ -81,7 +117,10 @@ def _process(snapshot: dict, default: str) -> dict:
             None,
             None,
             ready_on=(pr["repository"], default),
+            queued=queued,
         )
+    except Held:
+        raise
     except Refused as exc:
         # A lost response can mean the merge is already in progress.
         return {"status": "refused", "reason": str(exc)}

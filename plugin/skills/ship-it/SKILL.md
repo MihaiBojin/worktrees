@@ -9,10 +9,11 @@ description: >
   failing CI, merge, and report what was fixed. In a repository that uses no
   pull requests, push to the head branch instead. Use when the user asks to
   ship or land a change, a branch or a GitLab merge request. For existing
-  GitHub PRs alone, use the merge skill unless the user names ship-it or
-  needs its release or description steps. With
+  GitHub PRs alone, use the queued skill unless the user names ship-it or
+  needs its release or description steps. With --queued, label the review
+  for the worker and return before CI or merge. With
   --hold-merge, stop before the merge and print the command that makes it.
-argument-hint: "[NUMBER | BRANCH ...] [--hold-merge] [--update=merge]"
+argument-hint: "[NUMBER | BRANCH ...] [--hold-merge | --queued] [--update=merge]"
 allowed-tools:
   - Bash(gw sync)
   - Bash(gw list --json)
@@ -51,7 +52,7 @@ allowed-tools:
   - Bash(glab mr diff:*)
   - Bash(glab mr create:*)
   - Bash(glab mr update:*)
-  - Bash(glab mr merge:*)
+  - Bash(gw q label:*)
   - Bash(glab ci trace:*)
   - Bash(glab ci retry:*)
   - Read
@@ -71,7 +72,10 @@ stack linking and a finished parent. Keep this choice for the entire run.
 A user's rule denying raw `git rebase` applies to that command. Check
 authorization for `gw fast-forward` independently. Select merge mode
 when the user explicitly requires updates that preserve branch history.
-`--hold-merge` holds both the merge and release publication.
+Read `--queued` before any write. It authorizes only publication through
+the [queue labels](#queue-labels). Reject it with `--hold-merge`, direct
+publication or a release needing signed tags. Never infer permission to
+rewrite remote history. `--hold-merge` holds both the merge and release publication.
 
 The user invoking this skill approves every step below for what it ships.
 For this checkout's change, that is the branch, the commits, the pushes,
@@ -92,8 +96,9 @@ steps. Where a skill this one follows would ask the user, take the safe
 default below or stop and report.
 
 `gw` comes from `uv tool install git-worktrees`. If it is missing, report
-that and stop. Before shipping a GitHub review, check `gw merge --help`
-and `gw stack-link --help`. If either command or the `--base` flag is
+that and stop. Check `gw q label --help` and `gw merge --help` for both
+forges. Before shipping a GitHub review, also check `gw stack-link --help`
+for `--base`. If any command or required flag is
 missing, report that the CLI needs updating and stop.
 
 Keep a record as you go, one row per problem: the review, what was wrong,
@@ -143,6 +148,9 @@ Stack dependent GitHub pull requests by default, including a single branch,
 an existing review and `--hold-merge`. Link the parents even when the user
 named only the child. Linking gives no permission to merge those parents.
 
+With `--queued`, skip directly to [queue labels](#queue-labels) for
+numbered reviews or stop there after steps 1 to 6 for branches.
+
 Named branches that build on each other ship as a stack. A branch builds
 on another named branch when its history holds that branch's tip and that
 branch is not merged. Take the stack bottom first through steps 2 to 6,
@@ -152,7 +160,7 @@ step 9, as with numbers below, and step 10. Once a branch's review is open on th
 one below, `gw fast-forward` levels it with that branch rather than the
 head branch.
 
-With numbers, each review goes through steps 7 and 8 on its own, in the
+On GitHub with numbers, each review goes through steps 7 and 8 on its own, in the
 order given, a stack bottom first. Step 9 then merges every one that is
 ready with one `gw merge` call naming them all, in that order. `gw merge`
 merges them one after another, a native stack in one call on its highest
@@ -435,6 +443,22 @@ as in steps 2 and 4. When it has not, say in one line that no release note
 was written because the release plugin is not installed, and go on. The
 note is optional, and organising it is the user's.
 
+## Queue labels
+
+Only for `--queued`, finish publishing all named branches first. For
+existing numbered GitHub reviews, run step 5's stack link before marking
+them. Apply both labels to the named reviews only.
+
+```sh
+gw q label NUMBER --queued --shipit --json
+```
+
+Check each result and both labels. Report each URL and **queued, pickup
+unconfirmed**, or the exact refusal. Return immediately, including on an
+error. Never start the worker, wait for CI, attempt a merge, tag a release
+or clean up branches. The worker comments on the review when it accepts
+a particular commit.
+
 ## 7. CI
 
 ```sh
@@ -539,7 +563,8 @@ page: the squash message leaves it out.
 
 ## 9. Merge
 
-Read `pr.mergeStateStatus` in a fresh `gw check ci NUMBER --json`. `CLEAN`,
+Read `pr.mergeStateStatus` in a fresh `gw check ci NUMBER --json`. On
+GitLab, require `MERGEABLE` and submit one MR at a time. On GitHub, `CLEAN`,
 `HAS_HOOKS` and `UNSTABLE` merge. `BLOCKED`, a required review or rule, and
 `DIRTY`, a conflict, are blockers. `BEHIND` is a base that moved: step 7's
 last row. `DRAFT` is step 7's draft. `UNKNOWN` means GitHub has not worked
@@ -615,12 +640,17 @@ makes sense on a review page, such as a `## Review guide` section,
 screenshots or task lists, write the body without that part and with the
 trailers to a file with the Write tool, and add `--body-file FILE`.
 
-For GitLab, write FILE by those same rules: the subject, a blank line and
-the body, copying each trailer's full value once. Merge one review:
+GitLab uses the same rules and the `(!NUMBER)` suffix. Unless held,
+mark each named ready review with `gw q label NUMBER --shipit --json`
+just before submission. Stop on a label failure. This label alone never
+enrolls a review. For both forges, `gw merge` checks the labels again on
+every review it would merge. It comments on a `worktrees:donotmerge`
+veto and refuses. Respect every hold and never retry through the forge.
+
+Merge one review:
 
 ```sh
 gw merge NUMBER --match-head-commit HEAD_SHA --json
-glab mr merge NUMBER --squash --squash-message "$(cat FILE)" --sha HEAD_SHA --auto-merge=false
 ```
 
 For several GitHub reviews, or the reviews of a native stack, make one call
@@ -648,8 +678,7 @@ further attempt, as below.
 
 `HEAD_SHA` is the `pr.headSha` CI passed on. A changed head needs fresh CI
 before another merge attempt. Never add
-`--admin`, `--auto` or `--delete-branch`. glab sets auto-merge by default
-while a pipeline runs, which `--auto-merge=false` turns off.
+`--admin`, `--auto` or `--delete-branch`.
 
 For GitHub, both Codex and Claude call `gw merge`. It checks each head SHA
 and fresh CI, the open stack members below a review included, and waits up
@@ -734,8 +763,8 @@ SHA or resubmit a merge on an uncertain answer. Collect every other
 confirmed receipt even if this review still has none.
 
 With `--hold-merge`, do not merge. Print the one command that merges:
-`gw merge NUMBER --match-head-commit HEAD_SHA --json` for a GitHub review,
-or `gw merge NUMBER_1 NUMBER_2 --json` for several. When the merge needs a
+`gw merge NUMBER --match-head-commit HEAD_SHA --json` for a single review,
+or `gw merge NUMBER_1 NUMBER_2 --json` for several GitHub reviews. When the merge needs a
 message file, make one that outlives this session with
 `mktemp -t ship-it.XXXXXX`, write it as above with the Write tool, and print
 its contents too.
