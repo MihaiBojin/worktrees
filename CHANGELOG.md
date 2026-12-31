@@ -18,6 +18,12 @@ not in here, whatever it cost to build.
 A release closes with a `### Choices` section when a decision in it is worth
 the reader's time: what was chosen, and what the alternative failed to do.
 
+## 0.25.3 - 2026-12-31
+
+### Added
+
+Use `gw push --to review/topic` to push your current branch to `review/topic` on the default remote. Your upstream stays the same, and the next plain `gw push` still uses the local branch name. Branch push JSON now includes `destination`.
+
 ## 0.25.2 - 2026-12-28
 
 ### Fixed
