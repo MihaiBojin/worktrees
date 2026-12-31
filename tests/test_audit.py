@@ -263,6 +263,9 @@ def test_a_torn_line_loses_itself_and_nothing_after_it(world):
         "WORKTREES_AUDIT": "",
         "WORKTREES_AUDIT_DIR": str(world.root / "audit"),
     }
+    # Apple's /usr/bin/git writes a cache on its first run in an environment,
+    # and the size limit below would kill it.
+    assert gw(world, "version", WORKTREES_AUDIT="off").returncode == 0
     torn = subprocess.run(
         argv("gw", "version"),
         cwd=str(world.repo),
