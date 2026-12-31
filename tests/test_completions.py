@@ -268,7 +268,7 @@ def test_a_path_holding_a_tab_is_still_offered(world) -> None:
 @pytest.mark.skipif(not shutil.which("zsh"), reason="zsh is not installed")
 @pytest.mark.parametrize("prefix", ["gw branch prune --dry", "gwbp --dry"])
 def test_zsh_completes_branch_flags_without_errors(world, prefix) -> None:
-    bin_dir = _completion_binaries(world)
+    bin_dir = world.cli_bin
     env = env_for(world)
     env.update(PATH=f"{bin_dir}:{env['PATH']}", TERM="xterm", ZDOTDIR=str(world.root))
     parent, child = pty.openpty()
@@ -311,22 +311,11 @@ def test_zsh_completes_branch_flags_without_errors(world, prefix) -> None:
         os.close(parent)
 
 
-def _completion_binaries(world: World) -> Path:
-    bin_dir = world.root / "completion-bin"
-    bin_dir.mkdir(exist_ok=True)
-    wrapper = bin_dir / "gw"
-    wrapper.write_text(
-        f"#!{sys.executable}\nfrom worktrees.cli import gw\nraise SystemExit(gw())\n"
-    )
-    wrapper.chmod(0o755)
-    return bin_dir
-
-
 def _fish_complete(world: World, prefix: str) -> set[str]:
     fish = shutil.which("fish")
     if not fish:
         pytest.fail("fish is required for completion verification")
-    bin_dir = _completion_binaries(world)
+    bin_dir = world.cli_bin
     # The functions too: a shortcut's completions come from its `--wraps`.
     sources = [*FISH.glob("*.fish"), *(ROOT / "functions").glob("*.fish")]
     setup = f"set fish_complete_path {FISH}; " + "; ".join(
@@ -436,12 +425,11 @@ def _zsh_complete(world: World, prefix: str) -> set[str]:
     if not zsh:
         pytest.fail("zsh is required for completion verification")
     # The same wrappers give both shells the installed command interface.
-    _completion_binaries(world)
     matches = world.root / "zsh-matches"
     ready = world.root / "zsh-ready"
     env = {
         **env_for(world),
-        "PATH": f"{world.root / 'completion-bin'}:{PATH}",
+        "PATH": f"{world.cli_bin}:{PATH}",
         "TERM": "xterm",
         "ZDOTDIR": str(world.root),
     }

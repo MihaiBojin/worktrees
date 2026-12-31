@@ -28,7 +28,7 @@ def partial_clone(world) -> World:
         remote.as_uri(),
         str(clone),
     )
-    partial = World(world.root)
+    partial = World(world.root, world.cli_bin)
     partial.repo = clone
     partial.git("branch", "feature", "origin/feature")
     checkout = world.root / "feature"
