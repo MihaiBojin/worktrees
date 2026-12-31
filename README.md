@@ -132,7 +132,7 @@ describes its flags. The guides cover these tasks:
 | [`gw branch create NAME`](docs/commands/branch-create.md) | Start a branch in the current checkout |
 | [`gw fast-forward [NAME]`](docs/commands/fast-forward.md) | Update a branch, or continue from a finished branch on a new one |
 | [`gw update`](docs/commands/update.md) | Merge the fetched review target into a clean branch |
-| [`gw push [--tag NAME]`](docs/commands/push.md) | Push a checked branch or publish one existing tag |
+| [`gw push [--to BRANCH | --tag NAME]`](docs/commands/push.md) | Push a checked branch or publish one existing tag |
 | [`gw check ci [NUMBER]`](docs/commands/check-ci.md) | Read or wait for checks on a GitHub pull request or GitLab merge request |
 | [`gw ci-retry NUMBER`](docs/commands/ci-retry.md) | Rerun GitHub Actions jobs that no runner picked up, and wait for the answer |
 | [`gw merge NUMBER...`](docs/commands/merge.md) | Squash checked GitHub pull requests, including native stacks |

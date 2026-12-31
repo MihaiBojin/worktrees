@@ -1089,6 +1089,7 @@ def run_update(args: argparse.Namespace) -> int:
 
 def _add_push_flags(p: argparse.ArgumentParser) -> None:
     mode = p.add_mutually_exclusive_group()
+    p.add_argument("--to", metavar="NAME", help="push to remote branch NAME")
     mode.add_argument("--tag", metavar="NAME", help="publish one existing local tag")
     mode.add_argument(
         "--ff-only", action="store_true", help="require a fast-forward push"
@@ -1124,7 +1125,7 @@ def run_push(args: argparse.Namespace) -> int:
             result: P.Pushed | P.TagPushed = (
                 P.push_tag(args.tag)
                 if args.tag is not None
-                else P.push(args.replace, ff_only=args.ff_only)
+                else P.push(args.replace, ff_only=args.ff_only, to=args.to)
             )
     except P.Withheld as exc:
         code, message, result = 3, str(exc), exc.result
@@ -1133,7 +1134,7 @@ def run_push(args: argparse.Namespace) -> int:
         if isinstance(result, P.TagPushed):
             message = f"push to {result.remote} failed: {result.refused}"
         else:
-            branch = render.branch(result.branch)
+            branch = render.branch(result.destination)
             message = f"{result.remote} refused {branch}: {result.refused}"
         if result.refused.startswith("publication-unconfirmed"):
             message += (
@@ -1155,6 +1156,8 @@ def run_push(args: argparse.Namespace) -> int:
     if not args.json and not args.quiet:
         sha = render.out(result.pushed[:7] or result.previous[:7], YELLOW)
         where = f"{target} to {result.remote}"
+        if isinstance(result, P.Pushed) and result.destination != result.branch:
+            where += f"/{result.destination}"
         print(f"pushed {where} at {sha}" if result.pushed else f"{where} is at {sha}")
     return 0
 
@@ -2805,6 +2808,8 @@ def _dispatch(p: argparse.ArgumentParser, argv: list[str]) -> int:
             from .verdicts import PERMISSIONS
 
             args.permissions = PERMISSIONS
+        if run is run_push and args.to is not None and args.tag is not None:
+            raise _Stop("--to cannot be combined with --tag", 2)
         if run is run_prune and args.only and args.yes:
             raise _Stop("--only cannot be combined with --yes", 2)
         # Forge commands read live evidence and do not sync local refs first.

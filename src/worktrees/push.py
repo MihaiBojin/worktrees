@@ -17,10 +17,11 @@ from __future__ import annotations
 
 import itertools
 import os
+import shlex
 import uuid
 from dataclasses import asdict, dataclass
 
-from . import fast_forward, merged, releasetools, render, sync
+from . import fast_forward, merged, new_branch, releasetools, render, sync
 from . import repo as R
 from .errors import Refused
 from .git import git
@@ -78,6 +79,7 @@ class Pushed:
 
     branch: str
     remote: str
+    destination: str
     pushed: str = ""  # the commit the remote copy is at now; empty when unchanged
     previous: str = ""  # the commit the remote copy was at; empty when absent
     refused: str = ""  # why nothing was pushed
@@ -123,6 +125,7 @@ def push(
     repo: str | os.PathLike[str] | None = None,
     *,
     ff_only: bool = False,
+    to: str | None = None,
 ) -> Pushed:
     """Push the current branch to the default remote after fetching it.
 
@@ -134,6 +137,11 @@ def push(
     branch = R.current_branch(repo=repo).value
     if not branch:
         raise Refused("HEAD is detached, so there is no branch to push")
+    destination = branch if to is None else to
+    if to is not None:
+        checked = new_branch.check_ref_format(to, repo=repo)
+        if not checked or checked.value != to or to.startswith("refs/"):
+            raise Refused(f"invalid destination branch: {to!r}")
     remote = R.remote(repo=repo)
     if not remote:
         raise Refused("there is no default remote to push to")
@@ -142,15 +150,16 @@ def push(
         raise Refused("\n".join(failures))
     # The fetch can set the remote's HEAD where the clone had none.
     base = _head_ref(remote, repo)
-    is_head = R.ref_name(base).removeprefix(remote + "/") == branch
+    head_branch = R.ref_name(base).removeprefix(remote + "/")
+    head = R.fetched_tip(remote, head_branch, repo)
+    is_head = destination == head_branch
     if is_head:
         # Read from the remote's commit, so local work cannot permit itself.
-        published = R.fetched_tip(remote, branch, repo)
-        if not releasetools.excepts(DIRECT, published, repo):
+        if not releasetools.excepts(DIRECT, head, repo):
             raise Refused(
-                f"{render.branch(branch)} is the head branch, which takes "
+                f"{render.branch(destination)} is the head branch, which takes "
                 "changes through a pull request\n"
-                f"{releasetools.CONFIG_FILE} on {remote}/{branch} does not list "
+                f"{releasetools.CONFIG_FILE} on {remote}/{destination} does not list "
                 f"{DIRECT} under conventions.except."
             )
         if replace:
@@ -159,13 +168,10 @@ def push(
 
     local = f"refs/heads/{branch}"
     tip = R.local_sha(local, repo=repo).value
-    if ff_only:
-        head = R.fetched_tip(remote, R.ref_name(base).removeprefix(remote + "/"), repo)
-        copy = R.fetched_tip(remote, branch, repo)
-    else:
-        head = R.local_sha(base, repo=repo).value
-        copy = R.local_sha(f"refs/remotes/{remote}/{branch}", repo=repo).value
-    result = Pushed(branch, remote, previous=copy)
+    target = f"refs/heads/{destination}"
+    refspec = f"{local}:{target}"
+    copy = head if is_head else R.fetched_tip(remote, destination, repo)
+    result = Pushed(branch, remote, destination, previous=copy)
     if copy == tip:
         return result
 
@@ -181,30 +187,36 @@ def push(
         )
 
     if not copy:
-        sent = push_upstream(remote, f"{local}:{local}", repo=repo)
+        send = push_upstream if destination == branch else fast_forward.push_new
+        sent = send(remote, refspec, repo=repo)
     else:
         made = made_here(local, head, repo)
         lost = [sha for sha in only_there(copy, tip, head, repo) if sha not in made]
         if lost and not replace:
             result.refused = "remote-only"
-            raise Withheld(
-                result,
-                f"{render.ref(f'{remote}/{branch}')} holds {_commits(len(lost))} "
-                f"{render.branch(branch)} lacks, so pushing it would delete "
-                f"them:{_listed(lost, repo)}\n"
+            advice = (
                 "gw fast-forward takes a copy GitHub rewrote, or says what "
                 "differs; gw push --replace pushes over them once each one is "
-                "checked",
+                "checked"
+                if destination == branch
+                else f"After checking each commit, use gw push --to "
+                f"{shlex.quote(destination)} --replace to overwrite them."
+            )
+            raise Withheld(
+                result,
+                f"{render.ref(f'{remote}/{destination}')} holds {_commits(len(lost))} "
+                f"{render.branch(branch)} lacks, so pushing it would delete "
+                f"them:{_listed(lost, repo)}\n{advice}",
             )
         if ff_only:
             if not merged.is_ancestor(copy, tip, repo=repo):
                 result.refused = "non-fast-forward"
                 raise Withheld(
-                    result, f"{remote}/{branch} is not an ancestor of {branch}"
+                    result, f"{remote}/{destination} is not an ancestor of {branch}"
                 )
-            sent = fast_forward.push_new(remote, f"{local}:{local}", repo=repo)
+            sent = fast_forward.push_new(remote, refspec, repo=repo)
         else:
-            sent = push_over(f"{local}:{copy}", remote, f"{local}:{local}", repo=repo)
+            sent = push_over(f"{target}:{copy}", remote, refspec, repo=repo)
     if not sent:
         result.refused = fast_forward.rejected(sent)
         raise Rejected(result)

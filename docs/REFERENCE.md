@@ -479,7 +479,7 @@ and conflicting `paths`. The full commit IDs identify the starting tip
 (`previous`), the fetched base (`target`) and the resulting tip (`sha`).
 
 `push.outcome` records `ff_only` for the push mode. The event, when `gw push` returned after its fetch, carries the
-fields of [its `--json` result](commands/push.md): `branch`, `remote`,
+fields of [its `--json` result](commands/push.md): `branch`, `remote`, `destination`,
 `pushed`, `previous` and `refused`, strings. It adds `replace`, true when
 `--replace` was given.
 

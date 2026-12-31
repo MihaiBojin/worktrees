@@ -7,14 +7,23 @@ local tag to that remote. Both forms require network access.
 ```console
 gw push
 gw push --json
+gw push --to review/fix-parser
 gw push --replace
 gw push --tag release/v1.2.3 --json
 ```
 
+By default, the remote branch has the local branch's name. Use `--to NAME`
+to choose a different remote branch for this push only. Give a branch name
+such as `review/fix-parser` without a remote or `refs/heads/` prefix.
+A different destination leaves upstream tracking unchanged. Repeat `--to`
+on subsequent pushes. It works with `--ff-only` or `--replace` and cannot
+be combined with `--tag`. The lease, remote work checks and head branch
+policy apply to the destination.
+
 A branch push fetches the default remote first, whatever `WORKTREES_SYNC_TTL` says,
 since both checks below judge the remote copy as it is now. A failed fetch
-is a refusal. A feature branch the remote lacks is pushed with
-`git push --no-follow-tags --set-upstream REMOTE BRANCH`. One the remote has is pushed with
+is a refusal. A new same-name branch is pushed with
+`git push --no-follow-tags --set-upstream REMOTE BRANCH`. An existing feature branch is pushed with
 `--force-with-lease=refs/heads/BRANCH:SHA`, where `SHA` is the commit the
 fetch read, so a push that lands after the remote moved again is refused by
 git. A branch the remote already holds at the same commit pushes nothing.
@@ -129,7 +138,8 @@ A branch push with `--json` prints an object with `head`, `lastSync` and these f
 
 | field | holds |
 | --- | --- |
-| `branch` | the branch pushed or refused |
+| `branch` | the local branch pushed or refused |
+| `destination` | the remote branch name |
 | `remote` | the default remote |
 | `pushed` | the commit the remote copy is at now; empty when nothing was pushed |
 | `previous` | the commit the remote copy was at before; empty when the remote lacked the branch |
