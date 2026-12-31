@@ -20,7 +20,9 @@
       "Bash(gh run rerun *)",
       "Bash(glab mr create *)",
       "Bash(glab mr update *)",
-      "Bash(glab mr merge *)",
+      "Bash(gw q label *)",
+      "Bash(gw q scope *)",
+      "Bash(gw q merge *)",
       "Bash(glab ci retry *)"
     ]
   }

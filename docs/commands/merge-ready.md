@@ -34,8 +34,11 @@ enforces branch rules. Other PRs can proceed when one is blocked.
 
 For red CI, [`gw ci-retry`](ci-retry.md) supplies the runner checks, retry
 intervals and 24-hour limit. The worker never edits code or calls a model.
-The [merge skill](../../plugin/skills/merge/SKILL.md) handles repairs and
+The [queued skill](../../plugin/skills/queued/SKILL.md) handles repairs and
 returns the new commit to the worker.
+
+For unattended processing limited to marked reviews in allowed repositories,
+use [gw q merge](q.md). `merge-ready` takes its scope from the arguments.
 
 ## Reports and exit codes
 

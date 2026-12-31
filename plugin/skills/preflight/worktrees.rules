@@ -46,7 +46,7 @@ prefix_rule(
 prefix_rule(
     pattern=["gw", "merge"],
     decision="allow",
-    justification="ship-it merges checked GitHub pull requests, a stack or several in one call",
+    justification="ship-it merges checked GitHub pull requests or a GitLab merge request",
 )
 prefix_rule(
     pattern=["gh", "run", ["view", "rerun"]],
@@ -54,9 +54,14 @@ prefix_rule(
     justification="ship-it reads and reruns CI",
 )
 prefix_rule(
-    pattern=["glab", "mr", ["view", "diff", "create", "update", "merge"]],
+    pattern=["gw", "q", ["label", "scope", "merge"]],
     decision="allow",
-    justification="ship-it opens and merges the merge request",
+    justification="Mark reviews and process the allowed queue",
+)
+prefix_rule(
+    pattern=["glab", "mr", ["view", "diff", "create", "update"]],
+    decision="allow",
+    justification="ship-it opens and describes the merge request",
 )
 prefix_rule(
     pattern=["glab", "ci", ["trace", "retry"]],

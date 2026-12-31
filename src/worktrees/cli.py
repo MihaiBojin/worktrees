@@ -1319,6 +1319,101 @@ def run_merge_ready(args: argparse.Namespace) -> int:
     return 0
 
 
+def _queue_flags(command: str, p: argparse.ArgumentParser) -> None:
+    p.add_argument("--json", action="store_true", help="print a JSON report")
+    if command == "repos":
+        p.add_argument("action", choices=("allow", "disallow", "list"))
+        p.add_argument("repository", nargs="?", metavar="HOST/OWNER/REPO")
+    elif command == "scope":
+        p.add_argument(
+            "--mine",
+            action="store_true",
+            help="discover my open reviews across repositories",
+        )
+        p.add_argument("--host", action="append", help="limit discovery to this host")
+    elif command == "label":
+        from .queue_policy import LABELS
+
+        p.add_argument("numbers", nargs="*", type=_review_number, metavar="NUMBER")
+        p.add_argument(
+            "--all", action="store_true", help="label all open reviews in the checkout"
+        )
+        for label in LABELS:
+            p.add_argument(
+                "--" + label,
+                action="append_const",
+                const=label,
+                dest="labels",
+                help="add worktrees:" + label,
+            )
+    else:
+        p.add_argument("--repo", help="limit this run to one allowed HOST/OWNER/REPO")
+        p.add_argument(
+            "--watch",
+            type=int,
+            metavar="SECONDS",
+            help="repeat after this many seconds",
+        )
+
+
+def run_queue(args: argparse.Namespace) -> int:
+    import json
+
+    from . import queue_policy, queued, sync
+
+    def report(rows: list[dict]) -> int:
+        if args.json:
+            print(json.dumps({"results": rows}), flush=True)
+        else:
+            for row in rows:
+                target = row.get("url") or row["repository"]
+                detail = row.get("reason") or row.get("sha") or ""
+                print(f"{target} {row['status']} {detail}".rstrip(), flush=True)
+        states = {r["status"] for r in rows}
+        if states & {"error", "pending", "refused", "failed"}:
+            return 3
+        if states & {"repair", "conflict", "rebase"}:
+            return 1
+        return 0
+
+    command = args.subcommand
+    if command == "repos":
+        if (args.action == "list") == bool(args.repository):
+            raise _Stop("allow and disallow take one repository, list takes none", 2)
+    elif command == "scope" and args.host and not args.mine:
+        raise _Stop("--host needs --mine", 2)
+    elif command == "label":
+        if args.all == bool(args.numbers) or not args.labels:
+            raise _Stop("name reviews or pass --all and select at least one label", 2)
+        if {"queued", "donotqueue"} <= set(args.labels):
+            raise _Stop("choose --queued or --donotqueue", 2)
+    elif command == "merge" and args.watch is not None and args.watch < 1:
+        raise _Stop("--watch needs a positive interval in seconds", 2)
+    if sync.offline() and not (command == "repos" and args.action != "allow"):
+        raise Refused(f"gw q {command} needs the forge and {sync.OFFLINE} is set")
+    if command == "repos":
+        if args.action != "list":
+            queue_policy.configure(args.repository, args.action == "allow")
+        return report(
+            [
+                {"repository": name, "status": "allowed"}
+                for name in sorted(queue_policy.allowed())
+            ]
+        )
+    if command == "scope":
+        return report(
+            queued.discover(args.host or []) if args.mine else queued.sweep(False)
+        )
+    if command == "label":
+        project = queue_policy.Project(queued.current())
+        return report(queued.mark(project, args.numbers, args.labels))
+    for rows in queued.passes(args.watch, args.repo):
+        code = report(rows)
+        if code:
+            return code
+    return 0
+
+
 def _head_sha(text: str) -> str:
     from .ci import _SHA
 
@@ -2391,6 +2486,7 @@ def _run_group(group: str, args: argparse.Namespace) -> int:
 
 run_branch = functools.partial(_run_group, "branch")
 run_check = functools.partial(_run_group, "check")
+run_q = functools.partial(_run_group, "q")
 
 
 class _Command:
@@ -2499,7 +2595,32 @@ _CHECK_COMMANDS: dict[str, _Command] = {
 }
 
 # The commands whose first word picks one of several.
-_GROUPS = {"branch": _BRANCH_COMMANDS, "check": _CHECK_COMMANDS}
+_QUEUE_COMMANDS = {
+    name: _Command(run_queue, functools.partial(_queue_flags, name), about, description)
+    for name, about, description in (
+        (
+            "scope",
+            "show open reviews and queue labels",
+            "List open reviews in allowed repositories or find your own.",
+        ),
+        (
+            "repos",
+            "manage the worker's allowed repositories",
+            "Allow a repository for this account, revoke it or list targets.",
+        ),
+        (
+            "label",
+            "mark one or more reviews for processing",
+            "Add queue labels to named reviews or all open reviews in this repository.",
+        ),
+        (
+            "merge",
+            "process explicitly queued reviews",
+            "Process queued reviews, oldest eligible review first.",
+        ),
+    )
+}
+_GROUPS = {"branch": _BRANCH_COMMANDS, "check": _CHECK_COMMANDS, "q": _QUEUE_COMMANDS}
 
 
 _COMMANDS: dict[str, _Command] = {
@@ -2630,6 +2751,12 @@ _COMMANDS: dict[str, _Command] = {
         "other failure is reported and never rerun.",
         usage="[NUMBER]",
     ),
+    "q": _Command(
+        run_q,
+        functools.partial(_add_group_flags, "q"),
+        "manage the pull request queue",
+        "Manage queued reviews on GitHub and GitLab.",
+    ),
     "merge-ready": _Command(
         run_merge_ready,
         _add_merge_ready_flags,
@@ -2641,11 +2768,10 @@ _COMMANDS: dict[str, _Command] = {
     "merge": _Command(
         run_merge,
         _add_merge_flags,
-        "squash checked GitHub PRs, a stack in one call",
-        "Squash each GitHub PR named, in order, a native stack in one call with "
-        "every open PR below it, once gw has checked each head and its CI; "
-        "head-moved exits 4 without submitting when the head changes. The "
-        "command submits with or without --json, which prints the outcome as data.",
+        "squash checked GitHub PRs or a GitLab MR",
+        "Squash one GitLab MR or the named GitHub PRs after checking each head "
+        "and its CI, including open parents in a native stack. "
+        "Use --json for the outcome of the merge attempt.",
         usage="NUMBER...",
     ),
     "stack-link": _Command(
@@ -2878,7 +3004,14 @@ def _dispatch(p: argparse.ArgumentParser, argv: list[str]) -> int:
         if run is run_prune and args.only and args.yes:
             raise _Stop("--only cannot be combined with --yes", 2)
         # Forge commands read live evidence and do not sync local refs first.
-        live = (run_check, run_ci_retry, run_merge_ready, run_merge, run_stack_link)
+        live = (
+            run_check,
+            run_ci_retry,
+            run_merge_ready,
+            run_merge,
+            run_stack_link,
+            run_q,
+        )
         if (
             run not in (run_version, run_sync, *live)
             and not getattr(args, "explain", False)

@@ -32,6 +32,7 @@ def pull(**extra) -> dict:
         "draft": False,
         "merged": False,
         "title": "Seven",
+        "labels": [],
         "body": "Body.",
         "head": {"ref": "feature", "sha": HEAD},
         "base": {"ref": "main", "repo": {"full_name": "owner/repo"}},
@@ -878,7 +879,7 @@ def six(merged: bool = False, sha: str = SIX) -> dict:
     return row
 
 
-def middle(github, reads: int = 2, eight: str = EIGHT, views=None, routes=None) -> None:
+def middle(github, reads: int = 3, eight: str = EIGHT, views=None, routes=None) -> None:
     """#7 between #6 and #8, all three open. GitHub answers #6 open for
     `reads` reads, then merged."""
     own = {"headRepositoryOwner": {"login": "owner"}, "isCrossRepository": False}
@@ -989,7 +990,10 @@ def test_a_closed_pr_below_refuses_the_stack(world, github) -> None:
 
 
 def test_a_pr_below_that_merged_at_another_head_is_a_warning(world, github) -> None:
-    middle(github, routes={PARENT: {"$sequence": [six(), six(), six(True, REWRITE)]}})
+    middle(
+        github,
+        routes={PARENT: {"$sequence": [six(), six(), six(), six(True, REWRITE)]}},
+    )
     proc = run(world, github)
     assert proc.returncode == 0, proc.stderr
     assert f"#6 merged at {REWRITE}, not at {SIX}" in proc.stderr
@@ -1180,7 +1184,7 @@ def test_a_refusal_after_a_merge_still_reports_the_merge(world, github) -> None:
 
 
 def test_numbers_in_one_stack_merge_in_one_call_on_the_highest(world, github) -> None:
-    middle(github, reads=3)
+    middle(github, reads=4)
     proc = cli(world, "merge", "6", "7", "--json", env=github.env())
     assert proc.returncode == 0, proc.stderr
     assert [c[2] for c in writes(github)] == [ASYNC]

@@ -22,7 +22,9 @@ The worktrees plugin hands every session these rules when it starts.
   pass, ship it without being asked: `/worktrees:ship-it` commits it on its
   own branch, pushes it, opens the pull request, fixes CI and merges it once
   it is ready. In a repository that uses no pull requests, it pushes to the
-  head branch instead.
+  head branch instead. For an independent change with no follow-up, you
+  can hand it to an authorized queue with `ship-it --queued`. Respect an
+  explicit hold or request to finish the merge. Report pickup as unconfirmed.
 - Check that no other session is working here before editing, and again
   whenever changes appear that this session did not make. The worktree is
   in use when `git status --short` shows changes this session did not make

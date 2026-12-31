@@ -171,10 +171,15 @@ def step(
     now: float | None = None,
     *,
     expected: tuple[str, str] | None = None,
+    before_rerun: Callable[[], object] | None = None,
 ) -> dict:
     """Read one pull request or commit, and rerun what is due."""
     now = time.time() if now is None else now
-    selected = branch_forge.provider(R.remote())
+    selected = (
+        ("gh", expected[0])
+        if before_rerun and expected
+        else branch_forge.provider(R.remote())
+    )
     if selected is None or selected[0] != "gh":
         raise Refused("gw ci-retry supports GitHub Actions")
     repository = selected[1]
@@ -205,14 +210,14 @@ def step(
         "next": None,
     }
     if not over:
-        _decide(repository, result, before, now)
+        _decide(repository, result, before, now, before_rerun)
     _save(
         key,
         None
         if over
         else {
             **{k: result[k] for k in ("sha", "state", "since", "next")},
-            "path": R.toplevel().value,
+            "path": "" if before_rerun else R.toplevel().value,
             "first": before.get("first") or _stamp(now),
             "read": _stamp(now),
         },
@@ -221,7 +226,13 @@ def step(
     return result
 
 
-def _decide(repository: str, result: dict, before: dict, now: float) -> None:
+def _decide(
+    repository: str,
+    result: dict,
+    before: dict,
+    now: float,
+    before_rerun: Callable[[], object] | None = None,
+) -> None:
     runs = _runs(repository, result["sha"], result["workflow"])
     if not runs:
         first = _seconds(before["first"]) if before.get("first") else now
@@ -258,6 +269,8 @@ def _decide(repository: str, result: dict, before: dict, now: float) -> None:
         elif _occupied(repository, run):
             pauses.append(now + INTERVAL)
         else:
+            if before_rerun:
+                before_rerun()
             _rerun(repository, run)
             result["reran"].append(run["id"])
     if result["reran"] or len(done) < len(runs):

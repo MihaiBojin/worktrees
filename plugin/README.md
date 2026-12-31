@@ -9,7 +9,7 @@ reaches for one on its own when a task matches its description, except
 | --- | --- |
 | `fast-forward` | brings this branch level with the head branch, through each rebase conflict |
 | `ci-checks` | reads a pull request's checks as JSON, and waits for them |
-| [`merge`](skills/merge/SKILL.md) | merges existing GitHub pull requests once or periodically and handles CI failures |
+| [`queued`](skills/queued/SKILL.md) | processes labeled GitHub and GitLab reviews, repairs CI failures and flags changes that need human judgment |
 | `describe-pr` | checks a pull request's title and body against its diff, and fixes them |
 | `ship-it` | commits, pushes, opens the pull request, fixes CI and merges, unassisted, for this checkout or the branches it is given; or ships the open pull requests it is given. Pushes to the head branch where the repository uses no pull requests |
 | `prune` | removes the worktrees and branches the CLI proves finished, after asking |
@@ -126,24 +126,26 @@ job's log.
 up, 15 minutes to 4 hours apart, for up to 24 hours. `ship-it` runs it in the
 background and merges when the checks pass. A failing test is never rerun.
 
-## Merge open pull requests
+## Process queued reviews
 
-Use `$worktrees:merge` in Codex or `/worktrees:merge` in Claude Code.
+Allow a target on one worker with `gw q repos allow HOST/OWNER/REPO`.
+In the target checkout, use `gw q label NUMBER --queued` for one review or
+`gw q label --all --queued` for all open reviews. Run `gw q scope --mine`
+to find your own reviews across repositories without enrolling them.
 
-| Request | Scope |
-| --- | --- |
-| Merge this PR | The named PR or the current branch's open PR |
-| Merge all PRs in this repo | The open PRs at the start |
-| Check every five minutes and merge all open PRs | Open PRs on each pass, including new ones |
+| Action | Claude Code | Codex |
+| --- | --- | --- |
+| Publish and queue this change | `/worktrees:ship-it --queued` | `$worktrees:ship-it --queued` |
+| Process the queue once | `/worktrees:queued once` | `$worktrees:queued once` |
+| Watch every five minutes | `/worktrees:queued loop 300` | `$worktrees:queued loop 300` |
+| Request a client schedule | `/worktrees:queued schedule 5m` | `$worktrees:queued schedule 5m` |
 
-[`gw merge-ready`](../docs/commands/merge-ready.md) checks reviews, retries
-jobs that had no runner and merges passing PRs. Only failed checks go to
-the agent for diagnosis. The agent verifies the commit, tests the fix and
-pushes it as a fast-forward. The worker checks the new commit before merging.
-
-A watch lasts for the session. A recurring job that must outlive the session
-needs a scheduler. The skill grants no extra permissions. Use `ship-it` for
-unpublished changes, GitLab or releases that require signed tags.
+A watch lasts for the session. A schedule needs a client scheduler.
+[The queue](../docs/commands/q.md) checks the account, labels, ancestry
+and CI. The skill handles conflicts and failures and flags possible logic
+changes with `worktrees:askahuman`. For immediate GitHub requests such as
+"merge this PR" or "merge all PRs in this repo", the skill uses
+[merge-ready](../docs/commands/merge-ready.md) with the requested scope.
 
 ## Pull request descriptions
 
@@ -155,6 +157,11 @@ are wrong or missing, keeps `release-note` blocks, issue keywords and
 harness footers as they were, and says in its reply what it changed.
 
 ## Ship it
+
+`--queued` stops after applying `worktrees:queued` and `worktrees:shipit`.
+The worker posts a pickup comment with the head SHA when it accepts the
+review. Ordinary shipping adds only `worktrees:shipit` before merging.
+Both paths honor `worktrees:donotmerge` and `worktrees:askahuman`.
 
 `/worktrees:ship-it` takes the change in the checkout from uncommitted work
 to a merged pull request, and asking for it approves every step for that

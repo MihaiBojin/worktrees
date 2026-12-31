@@ -113,6 +113,9 @@ MUTATIONS = (
     "gw merge 1 --match-head-commit x",
     "gw merge-ready 1",
     "gw merge-ready --all",
+    "gw q label 1 --queued",
+    "gw q repos allow github.com/o/r",
+    "gw q merge --json",
     "gh pr merge 1",
     "gh pr update-branch 1",
     "gh run rerun 1",
@@ -135,9 +138,9 @@ def test_every_skill_is_named_for_its_directory() -> None:
         "ci-checks",
         "describe-pr",
         "fast-forward",
-        "merge",
         "preflight",
         "prune",
+        "queued",
         "ship-it",
     ]
     for path in SKILLS:
@@ -459,7 +462,7 @@ def test_ship_it_preapproves_publishing_alone() -> None:
         "gh run rerun 7 --failed",
         "gw ci-retry 41 --wait --json",
         "glab mr create --target-branch main --source-branch x --title t --yes",
-        "glab mr merge 41 --squash --sha x --auto-merge=false",
+        "gw q label 41 --queued --shipit --json",
         "glab ci retry 7",
     ):
         assert _covers(tools, wanted), wanted
@@ -487,6 +490,9 @@ def test_ship_it_preapproves_publishing_alone() -> None:
         "gh pr update-branch 1",
         "gh api --method PUT repos/o/r/pulls/41/merge-async",
         "gh pr merge 41 --admin",
+        "glab mr merge 41",
+        "gw q merge --json",
+        "gw q repos allow github.com/o/r",
         "gh stack link parent child --open",
     ):
         assert not _covers(tools, refused), refused
@@ -660,7 +666,7 @@ def test_rules_cover_ship_it_and_authorized_direct_pushes() -> None:
         for tool in _tools(SHIP_IT)
         if (found := re.fullmatch(r"Bash\((.+?)(?::\*)?\)", tool))
     }
-    assert set(allow) <= tools | {"git push"}, set(allow) - tools
+    assert set(allow) <= tools | {"git push", "gw q scope", "gw q merge"}
     for publishing in (
         "git commit",
         "gw push",
@@ -671,7 +677,8 @@ def test_rules_cover_ship_it_and_authorized_direct_pushes() -> None:
         "gw ci-retry",
         "glab mr create",
         "glab mr update",
-        "glab mr merge",
+        "gw q label",
+        "gw q merge",
         "glab ci retry",
         "gw fast-forward",
         "gw branch create",
@@ -689,6 +696,7 @@ RAW = [
     "git push * --force-with-lease*",
     "git rebase *",
     "gh pr merge *",
+    "glab mr merge *",
     "gh stack merge *",
     "gh api *merge*",
 ]
@@ -801,6 +809,10 @@ def test_codex_rules_allow_authorized_pushes(command: str) -> None:
         ("gw push --tag release/v1 --json", "allow"),
         ("gw fast-forward --continue --json", "allow"),
         ("gw merge 41 --match-head-commit abc --json", "allow"),
+        ("gw q merge --json", "allow"),
+        ("gw q label 41 --queued", "allow"),
+        ("gw q repos allow github.com/o/r", None),
+        ("glab mr merge 41", None),
         (
             "node /installed/agent-tags.mjs publish --commit "
             + "a" * 40

@@ -117,6 +117,41 @@ __worktrees_push() {
         '(-h --help)'{-h,--help}'[show the help and exit]'
 }
 
+__worktrees_q_scope() {
+    _arguments -s \
+        '--mine[discover my open reviews]' \
+        '--host[host for discovery]:host:' \
+        '--json[print a JSON report]' \
+        '(-h --help)'{-h,--help}'[show the help and exit]'
+}
+
+__worktrees_q_repos() {
+    _arguments -s \
+        '--json[print a JSON report]' \
+        '(-h --help)'{-h,--help}'[show the help and exit]' \
+        '1:action:(allow disallow list)'
+}
+
+__worktrees_q_label() {
+    _arguments -s \
+        '--all[all open reviews]' \
+        '--queued[add worktrees:queued]' \
+        '--donotqueue[add worktrees:donotqueue]' \
+        '--donotmerge[add worktrees:donotmerge]' \
+        '--shipit[add worktrees:shipit]' \
+        '--askahuman[add worktrees:askahuman]' \
+        '--json[print a JSON report]' \
+        '(-h --help)'{-h,--help}'[show the help and exit]'
+}
+
+__worktrees_q_merge() {
+    _arguments -s \
+        '--repo[limit to one allowed repository]:repository:' \
+        '--watch[repeat after this many seconds]:seconds:' \
+        '--json[print a JSON report]' \
+        '(-h --help)'{-h,--help}'[show the help and exit]'
+}
+
 __worktrees_check_ci() {
     _arguments -s \
         '--json[the snapshot as data]' \
@@ -255,6 +290,20 @@ _gw() {
                 merge-ready) __worktrees_merge-ready ;;
                 merge) __worktrees_merge ;;
                 stack-link) __worktrees_stack-link ;;
+                q)
+                    _arguments -C \
+                        '(-h --help)'{-h,--help}'[show the help and exit]' \
+                        '1: :->action' \
+                        '*:: :->args'
+                    case $state in
+                        action) __worktrees_candidates commands 'queue command' q ;;
+                        args)
+                            case $words[1] in
+                                scope|repos|label|merge) __worktrees_q_$words[1] ;;
+                            esac
+                            ;;
+                    esac
+                    ;;
                 check)
                     _arguments -C \
                         '(-h --help)'{-h,--help}'[show the help and exit]' \

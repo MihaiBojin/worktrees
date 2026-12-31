@@ -97,18 +97,28 @@ def state(checks: list[dict]) -> str:
     return "unknown"
 
 
-def read(number: int | None = None, repo: str | os.PathLike[str] | None = None) -> dict:
+def read(
+    number: int | None = None,
+    repo: str | os.PathLike[str] | None = None,
+    *,
+    target: str = "",
+) -> dict:
     """The review for `number`, or for the current branch, and its checks."""
-    remote = R.remote(repo)
-    if not remote:
-        raise Unreadable(
-            "no default remote to read a review from. "
-            "Run: git config checkout.defaultRemote <name>"
-        )
-    selected = branch_forge.provider(remote, repo)
-    if selected is None:
-        raise Unreadable(f"{remote} is not on a GitHub or GitLab host gw recognises")
-    tool, repository = selected
+    if target:
+        tool, repository = ("gh" if target.startswith("github.") else "glab"), target
+    else:
+        remote = R.remote(repo)
+        if not remote:
+            raise Unreadable(
+                "no default remote to read a review from. "
+                "Run: git config checkout.defaultRemote <name>"
+            )
+        selected = branch_forge.provider(remote, repo)
+        if selected is None:
+            raise Unreadable(
+                f"{remote} is not on a GitHub or GitLab host gw recognises"
+            )
+        tool, repository = selected
     if not branch_forge.available(tool):
         raise Unreadable(f"{tool} is not installed; it reads {repository}")
     branch = ""

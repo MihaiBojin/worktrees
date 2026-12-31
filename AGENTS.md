@@ -269,7 +269,7 @@ assumes a plugin root or a checkout at a known path.
 | --- | --- |
 | `fast-forward` | `gw fast-forward --autostash --json`, then each rebase conflict until the branch is level |
 | `ci-checks` | `gw check ci --json`, `--wait` to wait without polling |
-| `merge` | `gw merge-ready` for existing GitHub PRs, once or periodically. Only `repair` rows go to the agent for a fix. |
+| `queued` | `gw q merge` processes enrolled reviews on GitHub and GitLab. The agent handles repairs, rebases and conflicts. `gw merge-ready` handles immediate GitHub requests. |
 | `describe-pr` | checks a review's title and body against its diff, and edits them |
 | `prune` | `gw prune --json` and `gw branch status --json`, then the removals approved |
 | `ship-it` | ships branches or numbered reviews through CI and merge, syncs the head checkout, then deletes the local branches it merged. `--update=merge` selects `gw update` and `gw push --ff-only`. Repositories whose `.releasetools.yaml` sets `release_tag_by: user` use the installed `release:tag` for exact version tags on confirmed merge SHAs. |
@@ -600,7 +600,7 @@ when eight threads are asking at once.
 `gw sync` fetches every remote with `--prune --tags --no-prune-tags`, the
 default first, updates the default remote's HEAD and queries the forge for
 every local branch tip on eight threads. Every other command but
-`gw version`, `gw list`, `gw check ci`, `gw ci-retry`, `gw merge-ready`, `gw merge`, `gw stack-link`,
+`gw version`, `gw list`, `gw check ci`, `gw ci-retry`, `gw q`, `gw merge-ready`, `gw merge`, `gw stack-link`,
 `gw check config`, `gw fast-forward`, `gw update`, `gw push`, help and completion runs the
 same `sync.run` first when
 `sync.due` says so: the default remote's refs time is null or at least
@@ -623,6 +623,12 @@ whole seconds is a usage error at exit 2.
 first, and `gw sync`, `gw push` and `gw check ci` refuse at exit 3. Every notice that would end
 `Run: gw sync` goes through `sync.hint`, which leaves that off offline,
 since it names a command that refuses there.
+
+[Queue](docs/commands/q.md) describes the worker and the labels.
+Both clients use `gw merge` for one GitLab MR. Check labels on every
+review immediately before submission, including the parents of a stack.
+Keep the queue allowlist local to the worker. Preflight grants no permission
+to expand it.
 
 `gw merge` squashes one GitHub PR at a supplied head SHA, or several in the
 order given at the heads it reads, building each message from the title,

@@ -31,7 +31,7 @@
     "capabilities": [
       "Read a pull request's CI checks as JSON, and wait for them",
       "Check and correct a pull request's title and description",
-      "Merge one GitHub pull request or check all open pull requests periodically",
+      "Process labeled GitHub and GitLab reviews on an allowed queue",
       "Ship a change from uncommitted work to a merged pull request, unassisted",
       "Rebase this branch onto the head branch and resolve its conflicts",
       "Remove only the finished worktrees and branches you choose"
@@ -40,7 +40,7 @@
     "defaultPrompt": [
       "Did CI pass on this pull request?",
       "Merge pull request 42 once it is green.",
-      "Merge all open pull requests in this repository.",
+      "Process queued reviews every five minutes.",
       "Ship this change.",
       "Bring this branch up to date with main.",
       "Clean up the finished worktrees and branches here."

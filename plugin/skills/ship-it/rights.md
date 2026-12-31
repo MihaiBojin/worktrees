@@ -17,7 +17,7 @@ rebases and merges do not run the checks in `gw push`, `gw fast-forward`
 and `gw merge`; any deny rule for them comes from the user's own
 configuration.
 
-`gw merge` is the GitHub merge command in both clients. It merges the pull
+`gw merge` checks labels for both forges. It merges one GitLab MR or the GitHub pull
 requests it names, a stack bottom first, each only once its head and CI are
 checked. ship-it passes the reviewed head of a single one with
 `--match-head-commit`. It always
@@ -26,6 +26,10 @@ general `gh api` permission. `gw stack-link --base` reads the parent branch
 for a new pull request. `gw stack-link NUMBER` links its open parents.
 Install the CLI version that provides `gw merge` and `gw stack-link --base` along
 with the updated plugin. A plugin update alone does not update the CLI.
+
+The shared rules allow `gw q scope`, `gw q label` and `gw q merge`.
+They grant no `gw q repos allow` permission. Older client settings can
+still allow direct GitLab merges. Both skills submit through gw.
 
 `gw ci-retry` reruns GitHub jobs that got no runner. It takes a pull request
 number, or a commit and a workflow, and never reruns a job that ran a step.

@@ -98,8 +98,8 @@ every rule, and go to step 8.
 ## 4. Ask about the rules
 
 Write the file and every missing line in your reply, then ask: add them, or skip them. Say that the allow lines let any Claude
-Code session commit, push, open, edit and merge pull requests, and
-rerun CI, without asking.
+Code session commit, push, open, edit and merge reviews, rerun CI,
+label reviews and process the allowed queue without asking.
 
 ## 5. Write the rules
 
@@ -165,7 +165,8 @@ continue with step 8. Otherwise show the target's absolute path and every
 added and retired rule, then ask to
 install or skip this candidate. Explain that allow rules permit matching commands outside
 the sandbox without a prompt, subject to other policy restrictions. They
-cover commits, pushes, pull request creation and merging, and CI reruns
+cover commits, pushes, review creation and merging, CI reruns,
+review labels and queue processing
 for every session that uses this Codex home.
 
 After approval, create the target's parent directory if needed and copy

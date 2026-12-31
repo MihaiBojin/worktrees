@@ -136,7 +136,8 @@ describes its flags. The guides cover these tasks:
 | [`gw check ci [NUMBER]`](docs/commands/check-ci.md) | Read or wait for checks on a GitHub pull request or GitLab merge request |
 | [`gw ci-retry NUMBER`](docs/commands/ci-retry.md) | Rerun GitHub Actions jobs that no runner picked up, and wait for the answer |
 | [`gw merge-ready`](docs/commands/merge-ready.md) | Merge GitHub pull requests with passing checks once or on a schedule |
-| [`gw merge NUMBER...`](docs/commands/merge.md) | Squash checked GitHub pull requests, including native stacks |
+| [`gw q`](docs/commands/q.md) | Queue labeled GitHub and GitLab reviews in allowed repositories |
+| [`gw merge NUMBER...`](docs/commands/merge.md) | Squash checked GitHub pull requests, native stacks or one GitLab merge request |
 | [`gw stack-link NUMBER...`](docs/commands/stack-link.md) | Link a GitHub pull request to its open parents or link a list in order |
 | [`gw check config`](docs/commands/check-config.md) | Check repository and plugin configuration |
 | `gw version` | Print the installed version |
@@ -298,7 +299,7 @@ rules that apply to them.
 
 The [agent plugin](plugin/README.md) provides seven skills for Claude Code
 and Codex. They update branches through conflicts, inspect checks, maintain
-pull request descriptions, [merge open pull requests](plugin/README.md#merge-open-pull-requests),
+pull request descriptions, [process queued reviews](plugin/README.md#process-queued-reviews),
 ship changes through merge, prune approved
 worktrees and configure permissions. In repositories that set
 `release_tag_by: user`, shipping includes the exact signed tags for version changes

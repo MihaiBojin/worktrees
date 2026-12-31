@@ -1,4 +1,4 @@
-"""Merge GitHub pull requests at checked heads, a native stack in one call.
+"""Merge GitLab and GitHub reviews at checked heads.
 
 GitHub's asynchronous merge of a stacked pull request merges every open one
 below it too, so a stack lands in one call: the named pull request's head is
@@ -342,9 +342,9 @@ def wait(
         sleep(INTERVAL)
 
 
-def _snapshot(number: int) -> dict:
+def _snapshot(number: int, target: str = "") -> dict:
     try:
-        return ci.read(number)
+        return ci.read(number, target=target)
     except ci.Unreadable as exc:
         raise Refused(str(exc)) from None
 
@@ -378,14 +378,16 @@ def _squash_settings(repository: str, lower: tuple[tuple[int, str], ...]) -> lis
     ]
 
 
-def _left(numbers: list[int], heads: dict[int, str]) -> tuple[list[dict], dict]:
+def _left(
+    numbers: list[int], heads: dict[int, str], target: str = ""
+) -> tuple[list[dict], dict]:
     """Each open pull request still to merge, as GitHub reports it now, and
     the snapshots read."""
     rows: list[dict] = []
     snapshots: dict[int, dict] = {}
     for n in numbers:
         try:
-            snapshot = ci.read(n)
+            snapshot = ci.read(n, target=target)
         except ci.Unreadable:
             rows.append(
                 {
@@ -513,6 +515,85 @@ def require_green(snapshot: dict) -> None:
         raise Refused("no passing CI result")
 
 
+def _gitlab_merge(
+    snapshot: dict,
+    sha: str,
+    subject: str | None,
+    body: str | None,
+    ready_on: tuple[str, str] | None,
+) -> dict:
+    """Submit one GitLab squash pinned to the pipeline's head."""
+    from .queue_policy import Project
+
+    pr = snapshot["pr"]
+    project = Project(pr["repository"])
+    number = pr["number"]
+    if (
+        pr["headSha"] != sha
+        or pr["state"] != "OPEN"
+        or pr["draft"]
+        or pr["mergeable"] != "MERGEABLE"
+        or snapshot["stale"]
+        or (snapshot["checks"] and snapshot["checksState"] != "passed")
+        or pr["trailers"] is None
+    ):
+        raise Refused(f"!{number} head, checks or merge state is not ready")
+    if ready_on and (
+        ready_on != (project.name, pr["baseRef"])
+        or (snapshot["pipeline"] or {}).get("status") != "success"
+    ):
+        raise Refused(f"!{number} needs passing CI on the default branch")
+    row = project.check(number, sha, pr["baseRef"], queued=bool(ready_on))
+    if (
+        row.get("detailed_merge_status") != "mergeable"
+        or row.get("merge_when_pipeline_succeeds")
+        or not isinstance(row.get("title"), str)
+    ):
+        raise Refused(f"!{number} cannot merge now")
+    title, text = message(
+        number, row["title"], row.get("description") or "", pr["trailers"], prefix="!"
+    )
+    msg = (subject or title) + "\n\n" + (text if body is None else body)
+    result = forge.document(
+        [
+            *project.api(project.issue(number) + "/merge"),
+            "--method",
+            "PUT",
+            "--raw-field",
+            f"sha={sha}",
+            "--field",
+            "squash=true",
+            "--field",
+            "auto_merge=false",
+            "--raw-field",
+            f"squash_commit_message={msg}",
+        ]
+    )
+    if (
+        not result
+        or result.get("iid") != number
+        or result.get("sha") != sha
+        or result.get("target_project_id") != row.get("target_project_id")
+        or result.get("target_branch") != pr["baseRef"]
+    ):
+        raise Refused(
+            f"could not confirm the merge of !{number}. Check GitLab before retrying"
+        )
+    commit = result.get("merge_commit_sha") or result.get("squash_commit_sha")
+    done = result.get("state") == "merged" and bool(ci._SHA.fullmatch(str(commit)))
+    return {
+        "status": "merged" if done else "pending",
+        "pr": pr,
+        "sha": commit if done else None,
+        "uuid": None,
+        "message": "" if done else "Check GitLab before retrying",
+        "merged": [{"number": number, "sha": commit}] if done else [],
+        "remaining": [],
+        "branches": [],
+        "warnings": [],
+    }
+
+
 def merge(
     number: int,
     sha: str,
@@ -520,18 +601,22 @@ def merge(
     body: str | None,
     *,
     ready_on: tuple[str, str] | None = None,
+    queued: bool = False,
 ) -> dict:
     """Submit one merge after rechecking its head, CI and stack membership.
 
     In a native stack the merge carries every open member below the named
     one, so each of those is read and checked first.
     """
-    snapshot = _snapshot(number)
+    from .queue_policy import Project
+
+    target = ready_on[0] if ready_on and queued else ""
+    snapshot = _snapshot(number, target)
     pr = snapshot["pr"]
     repository = pr["repository"]
-    selected = branch_forge.provider(R.remote())
-    if selected is None or selected[0] != "gh":
-        raise Refused("gw merge supports GitHub pull requests")
+    project = Project(repository)
+    if not project.github:
+        return _gitlab_merge(snapshot, sha, subject, body, ready_on)
     scope = wait_stack(lambda: _scope(repository, number))
     if ready_on and (scope.lower or (repository, scope.base) != ready_on):
         raise Refused(f"#{number} cannot merge alone into {ready_on[1]}")
@@ -542,7 +627,7 @@ def merge(
         if scope.stack is None:
             raise Refused(f"#{number} head changed from {sha}; read its CI again")
         heads[number] = scope.sha
-        remaining, _ = _left([*lower, number, *above], heads)
+        remaining, _ = _left([*lower, number, *above], heads, target)
         return {
             "status": "head-moved",
             "pr": {**pr, "headSha": scope.sha, "baseRef": scope.base},
@@ -557,7 +642,7 @@ def merge(
             "branches": [],
             "warnings": [],
         }
-    snapshot = _snapshot(number)
+    snapshot = _snapshot(number, target)
     pr = snapshot["pr"]
     _ready(snapshot, sha)
     if ready_on:
@@ -599,6 +684,9 @@ def merge(
     }
     path = f"pulls/{number}/merge-async"
     uuid = ""
+    for member, head in scope.lower:
+        project.check(member, head, "")
+    project.check(number, sha, scope.base, queued=queued, automated=bool(ready_on))
     try:
         code, row = _request(repository, path, payload)
         status, details = _outcome(row)
@@ -646,10 +734,10 @@ def merge(
                 late.append(member)
         done.append({"number": number, "sha": details["sha"]})
         left = [*late, *above]
-    remaining, snapshots = _left(left, heads)
+    remaining, snapshots = _left(left, heads, target)
     branches = (
         _branches(repository, scope.above, snapshots, warnings)
-        if status == "merged" and scope.above
+        if status == "merged" and scope.above and not queued
         else []
     )
     return {
@@ -679,11 +767,14 @@ _RESOLUTION = re.compile(
 _TRAILER = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*: .+")
 
 
-def message(number: int, title: str, body: str, trailers: list[str]) -> tuple[str, str]:
+def message(
+    number: int, title: str, body: str, trailers: list[str], *, prefix: str = "#"
+) -> tuple[str, str]:
     """The squash subject and body GitHub would have written, without what
     belongs only on the review page, and with each trailer the commits
     carry, once."""
-    subject = title if title.endswith(f"(#{number})") else f"{title} (#{number})"
+    suffix = f"({prefix}{number})"
+    subject = title if title.endswith(suffix) else f"{title} {suffix}"
     text = _RESOLUTION.sub("", body.replace("\r\n", "\n"))
     kept = [
         line
