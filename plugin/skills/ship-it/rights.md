@@ -22,9 +22,9 @@ requests it names, a stack bottom first, each only once its head and CI are
 checked. ship-it passes the reviewed head of a single one with
 `--match-head-commit`. It always
 requests squash, and accepts no rule bypass or arbitrary API payload. The rule admits only this command; it grants no
-general `gh api` permission. `gw stack-link` is the command that links a
-stacked pull request; it takes pull request numbers and nothing else.
-Install the CLI version that provides `gw merge` and `gw stack-link` along
+general `gh api` permission. `gw stack-link --base` reads the parent branch
+for a new pull request. `gw stack-link NUMBER` links its open parents.
+Install the CLI version that provides `gw merge` and `gw stack-link --base` along
 with the updated plugin. A plugin update alone does not update the CLI.
 
 `gw ci-retry` reruns GitHub jobs that got no runner. It takes a pull request

@@ -148,6 +148,7 @@ __worktrees_merge() {
 
 __worktrees_stack-link() {
     _arguments -s \
+        '--base[print the base for a new pull request]' \
         '--json[the stack as data]' \
         '(-v --verbose)'{-v,--verbose}'[print every forge command]' \
         '(-h --help)'{-h,--help}'[show the help and exit]'

@@ -136,7 +136,7 @@ describes its flags. The guides cover these tasks:
 | [`gw check ci [NUMBER]`](docs/commands/check-ci.md) | Read or wait for checks on a GitHub pull request or GitLab merge request |
 | [`gw ci-retry NUMBER`](docs/commands/ci-retry.md) | Rerun GitHub Actions jobs that no runner picked up, and wait for the answer |
 | [`gw merge NUMBER...`](docs/commands/merge.md) | Squash checked GitHub pull requests, including native stacks |
-| [`gw stack-link NUMBER NUMBER ...`](docs/commands/stack-link.md) | Link GitHub pull requests into a native stack |
+| [`gw stack-link NUMBER...`](docs/commands/stack-link.md) | Link a GitHub pull request to its open parents or link a list in order |
 | [`gw check config`](docs/commands/check-config.md) | Check repository and plugin configuration |
 | `gw version` | Print the installed version |
 

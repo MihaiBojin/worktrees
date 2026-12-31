@@ -89,10 +89,10 @@ disabled check. Do not ask for routine
 steps. Where a skill this one follows would ask the user, take the safe
 default below or stop and report.
 
-`gw` comes from `uv tool install git-worktrees`; if it is missing, report
-that and stop. Run `gw merge --help` before shipping a GitHub review, and
-`gw stack-link --help` before shipping a GitHub stack. If the installed CLI
-has no such command, report that it needs updating and stop.
+`gw` comes from `uv tool install git-worktrees`. If it is missing, report
+that and stop. Before shipping a GitHub review, check `gw merge --help`
+and `gw stack-link --help`. If either command or the `--base` flag is
+missing, report that the CLI needs updating and stop.
 
 Keep a record as you go, one row per problem: the review, what was wrong,
 what fixed it and the commit that carries it. It is the report at the end,
@@ -137,6 +137,10 @@ back to the head branch after each push, `git switch --no-guess
 'HEAD_BRANCH'`, so it is never left on another branch. Naming the head branch is the same as no argument in the checkout that
 holds it.
 
+Stack dependent GitHub pull requests by default, including a single branch,
+an existing review and `--hold-merge`. Link the parents even when the user
+named only the child. Linking gives no permission to merge those parents.
+
 Named branches that build on each other ship as a stack. A branch builds
 on another named branch when its history holds that branch's tip and that
 branch is not merged. Take the stack bottom first through steps 2 to 6,
@@ -152,11 +156,13 @@ ready with one `gw merge` call naming them all, in that order. `gw merge`
 merges them one after another, a native stack in one call on its highest
 member, reads the next review again after each merge, and stops at the
 first that does not merge. Never call `gw merge` once per review in a loop
-of your own, and never wrap it in a script. One whose `pr.baseRef` is the
-branch of a review this run did not merge, whatever the reason, is not
-merged: it would land on that branch rather than the head branch. Leave it
-out of the call and report it as waiting on that one. A queued or pending
-merge does not unblock the next review.
+of your own, and never wrap it in a script.
+
+Before step 9, check the reviews below each candidate. On GitHub, read
+the state of every member before this number in `pull_requests`. Include
+a child only if each open parent is in scope and ready in the same merge
+call. On GitLab, wait for the parent to merge first. Report which parent
+each excluded child awaits. A queued or pending merge leaves the child waiting.
 
 One whose `pr.baseRef` is still the branch of a review this run merged
 would land on that finished branch: the forge moves the base itself only
@@ -300,6 +306,26 @@ in the outcome. A clean checkout with nothing to commit goes on to step 3.
 
 ## 3. Level with the head branch
 
+On the GitHub review route, check for an open pull request before the first
+update. A rebase can change the commits that identify a new branch's parent.
+
+```sh
+gh pr view 'BRANCH' --json number,state,url,baseRefName
+```
+
+Keep an open pull request's base. If GitHub reports no open pull request,
+use the named parent identified before step 2 if there is one. Otherwise
+find the base even when the user named no other branch.
+
+```sh
+gw stack-link --base --json
+```
+
+For a new pull request, use the named parent or the returned `base` in
+step 5. If that branch differs from the head branch, go straight to step 4
+and defer the update until the pull request is open. Stop on an API error
+or ambiguous base. On GitLab, keep the named branch order.
+
 With `--update=merge`, run:
 
 ```sh
@@ -368,41 +394,34 @@ and never push with `git push`.
 ## 5. Open the review
 
 ```sh
-gh pr view 'BRANCH' --json number,state,url
+gh pr view 'BRANCH' --json number,state,url,baseRefName
 glab mr view 'BRANCH' --output json
 ```
 
 A review that is open is the one to ship. A merged one with nothing new is
-step 3's merged change. Otherwise open one against the head branch, with a
+step 3's merged change. Otherwise open one with a
 title and body that follow [the format](../describe-pr/format.md), the body
 written to a file with the Write tool. When the agent has the
 technical-writer plugin's `write-pr-description` skill, write the title and the
-body with it:
+body with it. On GitHub use step 3's `BASE`. On GitLab use the named branch
+below this one when they build on each other, otherwise the head branch.
 
 ```sh
-gh pr create --base 'HEAD_BRANCH' --head 'BRANCH' --title 'TITLE' --body-file FILE
-glab mr create --target-branch 'HEAD_BRANCH' --source-branch 'BRANCH' --title 'TITLE' --description "$(cat FILE)" --yes
+gh pr create --base 'BASE' --head 'BRANCH' --title 'TITLE' --body-file FILE
+glab mr create --target-branch 'BASE' --source-branch 'BRANCH' --title 'TITLE' --description "$(cat FILE)" --yes
 ```
 
-A branch that builds on the named branch below it opens its review on that
-one instead. On GitHub, open the pull request on the one below, then link
-the two into a native stack by their numbers, the one below first; on
-GitLab the merge request targets the branch below:
+Link every new or existing GitHub pull request by its number.
 
 ```sh
-gh pr create --base 'BELOW' --head 'BRANCH' --title 'TITLE' --body-file FILE
-gh pr view 'BELOW' --json number
-gw stack-link BELOW_NUMBER NUMBER --json
-glab mr create --target-branch 'BELOW' --source-branch 'BRANCH' --title 'TITLE' --description "$(cat FILE)" --yes
+gw stack-link NUMBER --json
 ```
 
-Run `gw stack-link` for a GitHub pull request open on the one below
-whether this run opened it or an earlier one did. It creates the stack, or
-adds this pull request on top of the one below's, and exits 0 when the two
-are linked already. A refusal, at
-exit 3, is a blocker for this branch: report its message. Then run step 3
-again, which now levels the branch with the one below, and push it as
-step 4 does.
+The command follows open parents, creates or extends the native stack and
+leaves independent and linked pull requests alone. A refusal blocks this
+branch. Report the reason and never fall back to a plain merge. If you
+deferred step 3, run steps 3 and 4 now against the open review's base.
+On GitLab, repeat those steps for a new stacked merge request.
 
 Then run [the describe-pr skill](../describe-pr/SKILL.md) on it.
 
@@ -424,6 +443,9 @@ gw check ci NUMBER --json
 closed `pr.state` ends that review's run. For a merged review named in a
 resumed run, recover the merge receipt through step 9's forge readback and
 go straight to step 10. An unrelated past merge is outside this invocation.
+For each open GitHub review named by number, run step 5's
+`gw stack-link NUMBER --json` here before waiting for CI. Apply the same
+refusal and merge scope rules.
 A draft is the user's to mark ready: report it and go on to the next. A named review
 runs [the describe-pr skill](../describe-pr/SKILL.md) here, as step 5 did
 for this checkout's; a title or body it corrects is a row for the record.

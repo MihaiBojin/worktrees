@@ -15,7 +15,11 @@ def _member_of(row: dict) -> int:
     info = row.get("stack")
     if info is None:
         return 0
-    if not isinstance(info, dict) or type(info.get("number")) is not int:
+    if (
+        not isinstance(info, dict)
+        or type(info.get("number")) is not int
+        or info["number"] < 1
+    ):
         raise Refused(f"#{row['number']} has unreadable stack metadata")
     return info["number"]
 
@@ -31,6 +35,7 @@ def _numbers(stack: dict, number: int | None = None) -> list[int]:
         type(stack.get("number")) is not int
         or (number is not None and stack["number"] != number)
         or not isinstance(members, list)
+        or not members
         or not all(
             isinstance(p, dict) and type(p.get("number")) is int for p in members
         )
@@ -71,14 +76,124 @@ def _post(repository: str, path: str, numbers: list[int], expected: int) -> dict
     return row
 
 
-def link(numbers: list[int]) -> dict:
-    """Create a stack of `numbers`, or add the ones above its top to the stack
-    the first ones are already in; nothing when all of them are linked."""
+def _repository() -> str:
     selected = branch_forge.provider(R.remote())
     if selected is None or selected[0] != "gh":
         raise Refused("gw stack-link supports GitHub pull requests")
-    repository = selected[1]
+    return selected[1]
+
+
+def _same_repo(row: dict, repository: str) -> bool:
+    head = row.get("head")
+    repo = head.get("repo") if isinstance(head, dict) else None
+    return (
+        isinstance(repo, dict)
+        and isinstance(repo.get("full_name"), str)
+        and repo["full_name"].lower() == repository.split("/", 1)[1].lower()
+    )
+
+
+def _open(repository: str) -> list[dict]:
+    host, project = repository.split("/", 1)
+    rows = forge.pages(
+        [
+            "gh",
+            "api",
+            f"repos/{project}/pulls?state=open&per_page=100",
+            "--hostname",
+            host,
+            "--paginate",
+        ]
+    )
+    if rows is None:
+        raise Refused(f"could not list open pull requests in {repository}")
+    local = [row for row in rows if _same_repo(row, repository)]
+    for row in local:
+        if (
+            row.get("state") != "open"
+            or type(row.get("number")) is not int
+            or row["number"] < 1
+            or not isinstance(row["head"].get("ref"), str)
+            or not row["head"]["ref"]
+            or not isinstance(row["head"].get("sha"), str)
+        ):
+            raise Refused("GitHub returned an unreadable open pull request")
+    return local
+
+
+def base() -> str:
+    """Find the nearest open PR tip in the commits the default branch lacks."""
+    from . import merged
+
+    repository = _repository()
+    head = R.head()
+    if not head.ref:
+        raise Refused(head.unresolved)
+    branch = R.current_branch().value
+    if not branch:
+        raise Refused("gw stack-link --base needs a checked-out branch")
+    commits = merged.own_commits(head.ref, "HEAD").lines
+    order = {sha: i for i, sha in enumerate(commits)}
+    candidates = [
+        row["head"]
+        for row in _open(repository)
+        if row["head"]["ref"] not in (branch, head.branch)
+        and row["head"]["sha"] in order
+    ]
+    if not candidates:
+        return head.branch
+    # Topological order puts a descendant before all its ancestors.
+    candidates.sort(key=lambda tip: order[tip["sha"]])
+    closest = candidates[0]["sha"]
+    for other in candidates[1:]:
+        if other["sha"] == closest or not merged.is_ancestor(other["sha"], closest):
+            raise Refused("more than one open pull request could be the base")
+    return candidates[0]["ref"]
+
+
+def _chain(repository: str, top: dict) -> list[dict]:
+    """Follow actual base branches down to the default branch or an existing stack."""
+    rows = [top]
+    opened = None
+    while not _member_of(rows[-1]):
+        row = rows[-1]
+        if row.get("state") != "open":
+            raise Refused(f"#{row['number']} is closed")
+        base = row["base"].get("ref")
+        default = row["base"]["repo"].get("default_branch")
+        if (
+            not isinstance(base, str)
+            or not base
+            or not isinstance(default, str)
+            or not default
+        ):
+            raise Refused(f"could not verify the base of #{row['number']}")
+        if base == default:
+            break
+        if opened is None:
+            opened = _open(repository)
+        parents = [p["number"] for p in opened if p["head"]["ref"] == base]
+        if not parents:
+            break
+        if len(parents) != 1:
+            raise Refused(f"more than one open pull request from {base}")
+        number = parents[0]
+        if any(p["number"] == number for p in rows):
+            raise Refused(f"cycle in pull request bases at #{number}")
+        parent = _pull(repository, number)
+        if not _same_repo(parent, repository) or not _same_repo(row, repository):
+            raise Refused(f"could not verify both branches in {repository}")
+        rows.append(parent)
+    return rows[::-1]
+
+
+def link(numbers: list[int]) -> dict:
+    """Link the named PRs or discover the parents of a single PR."""
+    repository = _repository()
     rows = [_pull(repository, number) for number in numbers]
+    if len(rows) == 1:
+        rows = _chain(repository, rows[0])
+        numbers = [row["number"] for row in rows]
     stacks = [_member_of(row) for row in rows]
 
     linked = 0
@@ -99,6 +214,13 @@ def link(numbers: list[int]) -> dict:
     for row in rows:
         if row.get("state") != "open":
             raise Refused(f"#{row['number']} is closed; only open pull requests stack")
+    if len(rows) == 1 and not linked:
+        return {
+            "stack": None,
+            "pull_requests": numbers,
+            "created": False,
+            "added": [],
+        }
     for at, (number, other) in enumerate(zip(numbers, stacks, strict=True)):
         if at < linked and other != stacks[0]:
             raise Refused(f"#{number} is in stack {other}, not stack {stacks[0]}")

@@ -1,13 +1,36 @@
 # Link pull requests into a stack
 
-`gw stack-link` links open GitHub pull requests into a native stack, bottom
-first, through GitHub's stacks API. The repository comes from the default
-remote; `GH_REPO` does not redirect it.
+`gw stack-link` links a GitHub pull request to its open parents in a native
+stack. It reads the repository from the default remote and ignores `GH_REPO`.
+The [ship-it skill](../../plugin/README.md#ship-it) runs it by default.
 
 ```console
+gw stack-link --base --json
+gw stack-link 43 --json
 gw stack-link 41 42 43 --json
 ```
 
+## Pick a base before opening a pull request
+
+Run `gw stack-link --base` after fetching and before rebasing the branch.
+It prints the branch to pass to `gh pr create --base`. With `--json`, read
+the `base` field. The command changes nothing.
+
+Worktrees looks for open pull requests in the same repository whose tips
+the current branch contains and the default branch lacks. It picks the
+one whose tip contains all the others. If two could be the parent, it
+refuses. If none qualify, it prints the default branch.
+
+## Link open pull requests
+
+With one number, Worktrees follows the pull request's base branch to the
+open pull request from that branch, ignoring forks. It repeats until it
+reaches the default branch or an existing stack. For example, when 43
+targets 42's branch and 42 targets 41's, `gw stack-link 43` links all three.
+It leaves an independent pull request alone and returns `stack: null`
+and an empty `added` list in JSON.
+
+With several numbers, Worktrees uses the exact order given, bottom first.
 Each pull request targets the branch of the one before it, and the first
 targets the default branch. When none of them is in a stack, the command
 creates one, `POST stacks`. When the first ones are the top of a stack, it
@@ -15,14 +38,16 @@ adds the rest above them, `POST stacks/NUMBER/add`. When all of them already
 stand in one stack in that order, it changes nothing and exits 0, whether or
 not some have merged since.
 
-It takes two numbers or more. `-v` prints the forge calls. The command
-changes no checkout and pushes nothing. It refuses under `WORKTREES_OFFLINE`
-and does not sync local refs.
+`-v` prints the forge calls. The command changes no checkout, base or
+branch. It refuses under `WORKTREES_OFFLINE` and does not sync local refs.
 
 ## Refusals
 
-A refusal exits 3 and prints its reason on stderr. Invalid arguments, one
-number alone or a number given twice, exit 2. The command refuses:
+A refusal exits 3 and prints its reason on stderr. Missing numbers without
+`--base`, repeated numbers and numbers with `--base` exit 2.
+
+Discovery stops on a failed lookup, ambiguous parents or a cycle in the
+base branches. The following conditions also block linking.
 
 - a remote that is not on GitHub, with the words `gw merge` uses:
   `gw stack-link supports GitHub pull requests`;

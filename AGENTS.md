@@ -277,7 +277,15 @@ review's title and body are the squash commit's subject and body, so one set
 of rules writes both. When the agent has the technical-writer plugin's
 `write-pr-description` skill, both write the title and the body in that skill's
 format, and `format.md` keeps what to preserve, the auto-resolution block
-and the four ways a description is wrong. `tests/test_plugin.py` holds every skill's
+and the four ways a description is wrong.
+
+On GitHub, `ship-it` runs `gw stack-link --base` before updating a new
+branch, while the history still identifies its open parent. It runs
+`gw stack-link NUMBER` for new, existing and numbered pull requests.
+The command follows the base branches and links the chain bottom first.
+An open parent outside the requested merge blocks the child's merge.
+
+`tests/test_plugin.py` holds every skill's
 `allowed-tools` to reads, `gw sync` and `gw branch create`: no pattern
 covers a removal, a merge, a push, a rerun or a checkout that moves. Three
 exceptions are each skill's job: `describe-pr` may edit a review,

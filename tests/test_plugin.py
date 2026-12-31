@@ -484,6 +484,19 @@ def test_ship_it_preapproves_publishing_alone() -> None:
         assert not _covers(tools, refused), refused
 
 
+def test_ship_it_picks_the_base_before_updating_and_links_before_ci() -> None:
+    skill = SHIP_IT.read_text()
+    update = skill.split("## 3. ", 1)[1].split("## 4. ", 1)[0]
+    base = update.index("\ngw stack-link --base --json\n")
+    assert base < update.index("\ngw fast-forward --autostash --json\n")
+    assert base < update.index("\ngw update --json\n")
+    opening = skill.split("## 5. ", 1)[1].split("## 6. ", 1)[0]
+    link = "gw stack-link NUMBER --json"
+    assert opening.index("gh pr create --base 'BASE'") < opening.index(link)
+    numbered = skill.split("## 7. ", 1)[1].split("## 8. ", 1)[0]
+    assert numbered.index(link) < numbered.index("gw check ci NUMBER --wait")
+
+
 def test_ship_it_lands_a_change_without_a_review(world) -> None:
     """The direct route's own commands, in order: a branch cannot exempt
     itself, and the checkout holding the head branch publishes the commit once
