@@ -18,6 +18,18 @@ not in here, whatever it cost to build.
 A release closes with a `### Choices` section when a decision in it is worth
 the reader's time: what was chosen, and what the alternative failed to do.
 
+## 0.26.0 - 2026-12-31
+
+### Added
+
+`/worktrees:ship-it` now stacks dependent GitHub pull requests by default, even when you name only the child. `gw stack-link --base` finds the parent branch before you open a pull request. `gw stack-link NUMBER` links an existing pull request to its open parents.
+
+Use `gw merge-ready` to merge named GitHub pull requests, all open pull requests or new ones on a schedule. The worker retries jobs that had no runner. The `worktrees:merge` skill handles failing checks.
+
+### Fixed
+
+Codex now discovers the Worktrees startup hook when it reads the portable plugin manifest. Review the hook in `/hooks` to enable the session rules.
+
 ## 0.25.3 - 2026-12-31
 
 ### Added
