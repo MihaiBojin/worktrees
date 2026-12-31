@@ -18,6 +18,20 @@ not in here, whatever it cost to build.
 A release closes with a `### Choices` section when a decision in it is worth
 the reader's time: what was chosen, and what the alternative failed to do.
 
+## 0.27.0 - 2026-12-31
+
+### Changed
+
+**Breaking:** Use `worktrees:queued` in place of `worktrees:merge`. Run `gw q merge` to process labeled reviews in allowed GitHub and GitLab repositories. `ship-it --queued` hands off a review without waiting for CI. The worker comments on pickup, and `worktrees:donotmerge` blocks both merge paths.
+
+`/worktrees:ship-it` and `/worktrees:fast-forward` now replace a rebased branch's old remote copy without asking, after checking that no work would be lost. They still stop when the remote holds a change that neither the branch nor the head branch has.
+
+### Added
+
+Run `gwh` or `gw aliases` to see fish and zsh shortcuts by group. Use `gwqa 42` to queue a PR for merging, `gwqd 42` to exclude it and `gwqrun --every 5m` to process the queue every five minutes. `gw q merge --watch 300` still works.
+
+To upgrade, follow [the upgrade file](https://github.com/MihaiBojin/worktrees/blob/main/.releasetools/mind-the-diff/0.27.0.md).
+
 ## 0.26.0 - 2026-12-31
 
 ### Added
