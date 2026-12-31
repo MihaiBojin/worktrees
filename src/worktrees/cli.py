@@ -1441,10 +1441,15 @@ def _branch_note(row: dict) -> str:
 def _add_stack_link_flags(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "numbers",
-        nargs="+",
+        nargs="*",
         type=_review_number,
         metavar="NUMBER",
-        help="the pull requests, bottom first",
+        help="one pull request to link to its parents, or a stack bottom first",
+    )
+    p.add_argument(
+        "--base",
+        action="store_true",
+        help="print the base for a new pull request without linking anything",
     )
     p.add_argument("--json", action="store_true", help="the stack as data")
     p.add_argument(
@@ -1456,16 +1461,22 @@ def run_stack_link(args: argparse.Namespace) -> int:
     from . import stack_link, sync
     from .git import options
 
-    if len(args.numbers) < 2:
-        raise _Stop("gw stack-link needs two pull requests or more", 2)
+    if args.base == bool(args.numbers):
+        raise _Stop("gw stack-link takes --base or pull request numbers", 2)
     if len(set(args.numbers)) != len(args.numbers):
         raise _Stop("gw stack-link names each pull request once", 2)
     if sync.offline():
         raise Refused(f"gw stack-link uses the forge, and {sync.OFFLINE} is set")
     options.verbose = args.verbose
+    if args.base:
+        base = stack_link.base()
+        print(_json({"base": base}) if args.json else base)
+        return 0
     result = stack_link.link(args.numbers)
     if args.json:
         print(_json(result))
+    elif result["stack"] is None:
+        print(f"#{args.numbers[0]} has no open parent")
     else:
         if result["created"]:
             done = "created"
@@ -2585,11 +2596,9 @@ _COMMANDS: dict[str, _Command] = {
         run_stack_link,
         _add_stack_link_flags,
         "link open GitHub PRs into a native stack",
-        "Link open GitHub pull requests into a native stack, bottom first: "
-        "create the stack, or add the ones above the top of the stack the "
-        "first ones are in. Pull requests already linked in that order exit 0 "
-        "and change nothing.",
-        usage="NUMBER NUMBER ...",
+        "Link a GitHub pull request to its open parents, or name the stack "
+        "bottom first. Use --base to find the parent before opening a pull request.",
+        usage="NUMBER... | --base",
     ),
     "version": _Command(
         run_version,

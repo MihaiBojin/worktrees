@@ -14,6 +14,10 @@ The worktrees plugin hands every session these rules when it starts.
   fix it. A branch that builds on work not merged yet starts from it:
   `git switch --create NAME` while on that branch.
   `/worktrees:ship-it BRANCH ...` ships several, switching to each in turn.
+- Stack dependent GitHub pull requests by default. Before rebasing a new
+  branch, use `gw stack-link --base --json` to find its base. Open the pull
+  request on that branch, then run `gw stack-link NUMBER --json` even when
+  shipping one change. Linking a parent gives no permission to merge it.
 - When a change the user decided on is implemented and its tests and checks
   pass, ship it without being asked: `/worktrees:ship-it` commits it on its
   own branch, pushes it, opens the pull request, fixes CI and merges it once

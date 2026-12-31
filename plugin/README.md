@@ -166,10 +166,13 @@ head branch that holds commits its remote does not, it starts the branch on
 them, ships it, then puts the head branch back where its remote is and
 prints the command that undoes that.
 
-Named branches that build on each other ship as a stack: each opens its
-pull request on the one below, and `gw stack-link` links them into a
-native stack on GitHub; they merge bottom first. On GitLab the merge request
-targets the branch below.
+On GitHub, `ship-it` stacks dependent pull requests by default, even when
+you name only the child or use `--hold-merge`. Before rebasing a new branch,
+`gw stack-link --base` finds the nearest open parent in its history.
+For new and existing pull requests, `gw stack-link NUMBER` follows the
+base branches and creates or extends the native stack. It leaves independent
+pull requests alone. A child waits for any open parent outside the requested
+merge. On GitLab, a merge request targets the named branch it builds on.
 
 `/worktrees:ship-it 41 42` ships open pull requests instead, one at a time
 and a stack bottom first. Asking approves pushing fixes to each one's

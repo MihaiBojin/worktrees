@@ -12,6 +12,7 @@ from test_sync import origin
 STACKS = "repos/owner/repo/stacks"
 STACK = STACKS + "/5"
 ADD = STACK + "/add"
+OPEN = "repos/owner/repo/pulls?state=open&per_page=100"
 
 
 def pull(number: int, base: str, head: str, **extra) -> dict:
@@ -19,7 +20,11 @@ def pull(number: int, base: str, head: str, **extra) -> dict:
         "number": number,
         "state": "open",
         "draft": False,
-        "head": {"ref": head, "sha": str(number) * 40},
+        "head": {
+            "ref": head,
+            "sha": str(number) * 40,
+            "repo": {"full_name": "owner/repo"},
+        },
         "base": {
             "ref": base,
             "repo": {"full_name": "owner/repo", "default_branch": "main"},
@@ -100,6 +105,124 @@ def test_unlinked_pull_requests_make_a_new_stack(world, github) -> None:
     assert call[:3] == ["gh", "api", STACKS]
     assert fields(call) == [f"pull_requests[]={n}" for n in (7, 8, 9)]
     assert "X-GitHub-Api-Version: 2026-03-10" in call
+
+
+def test_one_number_links_the_whole_chain_from_the_default_branch(world, github):
+    github.answer(
+        routes(
+            **{
+                OPEN: {"$pages": [[PULLS[9], PULLS[8]], [PULLS[7]]]},
+                STACKS: {"$http": 201, "$body": stack(7, 8, 9)},
+            }
+        )
+    )
+    proc = run(world, github, "9", "--json")
+    assert proc.returncode == 0, proc.stderr
+    assert json.loads(proc.stdout)["added"] == [7, 8, 9]
+    [call] = posts(github)
+    assert fields(call) == [f"pull_requests[]={n}" for n in (7, 8, 9)]
+    assert any(OPEN in c and "--paginate" in c for c in github.network_calls())
+
+
+def test_one_number_extends_an_existing_stack_once(world, github):
+    top = pull(8, "one", "two", stack=inside(5, 2, 2))
+    github.answer(routes(top, **{OPEN: [top], STACK: stack(7, 8), ADD: stack(7, 8, 9)}))
+    proc = run(world, github, "9", "--json")
+    assert proc.returncode == 0, proc.stderr
+    assert json.loads(proc.stdout)["added"] == [9]
+    [call] = posts(github)
+    assert call[2] == ADD
+    assert fields(call) == ["pull_requests[]=9"]
+
+
+@pytest.mark.parametrize("linked", [True, False])
+def test_one_number_needs_no_write_when_linked_or_independent(world, github, linked):
+    github.answer(
+        routes(pull(7, "main", "one", stack=inside(5, 1, 2)), **{STACK: stack(7, 8)})
+        if linked
+        else routes()
+    )
+    proc = run(world, github, "7", "--json")
+    assert proc.returncode == 0, proc.stderr
+    result = json.loads(proc.stdout)
+    assert result["added"] == []
+    assert result["stack"] == (5 if linked else None)
+    assert not posts(github)
+
+
+@pytest.mark.parametrize(
+    "parents",
+    [
+        [PULLS[8], pull(10, "main", "two")],
+        [pull(8, "three", "two"), PULLS[9]],
+    ],
+)
+def test_discovery_refuses_ambiguous_or_cyclic_bases(world, github, parents):
+    github.answer(routes(*parents, **{OPEN: parents}))
+    proc = run(world, github, "9")
+    assert proc.returncode == 3, proc.stderr
+    assert not posts(github)
+
+
+def test_base_finds_the_closest_open_parent_before_rebasing(world, github):
+    world.git("switch", "-c", "three")
+    one = pull(7, "main", "one")
+    one["head"]["sha"] = world.commit("first")
+    two = pull(8, "one", "two")
+    two["head"]["sha"] = world.commit("second")
+    fork = pull(10, "main", "two")
+    fork["head"].update(sha=world.commit("fork"), repo={"full_name": "other/repo"})
+    world.commit("child")
+    github.answer(routes(**{OPEN: [fork, one, two]}))
+    proc = run(world, github, "--base", "--json")
+    assert proc.returncode == 0, proc.stderr
+    assert json.loads(proc.stdout)["base"] == "two"
+    assert not posts(github)
+
+
+def test_base_ignores_tips_on_main_and_unrelated_branches(world, github):
+    one = pull(7, "main", "one")
+    one["head"]["sha"] = world.git("rev-parse", "main")
+    world.git("switch", "-c", "three")
+    world.commit("independent")
+    github.answer(routes(**{OPEN: [one, PULLS[8]]}))
+    proc = run(world, github, "--base")
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout == "main\n"
+    assert not posts(github)
+
+
+def test_base_refuses_two_branches_at_the_same_commit(world, github):
+    world.git("switch", "-c", "three")
+    tip = world.commit("first")
+    world.commit("child")
+    parents = [pull(7, "main", "one"), pull(8, "main", "two")]
+    for row in parents:
+        row["head"]["sha"] = tip
+    github.answer(routes(**{OPEN: parents}))
+    proc = run(world, github, "--base")
+    assert proc.returncode == 3, proc.stderr
+    assert "more than one" in proc.stderr
+    assert not posts(github)
+
+
+def test_no_open_parent_in_this_repository_leaves_the_base_alone(world, github):
+    fork = pull(10, "main", "two")
+    fork["head"]["repo"]["full_name"] = "other/repo"
+    github.answer(routes(**{OPEN: [fork]}))
+    proc = run(world, github, "9")
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout == "#9 has no open parent\n"
+    assert not posts(github)
+
+
+@pytest.mark.parametrize("arg", ["--base", "9"])
+def test_failed_discovery_blocks_shipping(world, github, arg):
+    github.answer(routes(**{OPEN: 1}))
+    proc = run(world, github, arg)
+    assert proc.returncode == 3
+    assert "could not list open pull requests" in proc.stderr
+    assert not posts(github)
 
 
 def test_pull_requests_above_a_stack_are_added_on_top(world, github) -> None:
@@ -207,10 +330,8 @@ def test_offline_refuses(world, github) -> None:
     assert not github.network_calls()
 
 
-@pytest.mark.parametrize("numbers", [["7"], ["7", "8", "7"]])
-def test_one_or_a_repeated_pull_request_is_a_usage_error(
-    world, github, numbers
-) -> None:
+@pytest.mark.parametrize("numbers", [[], ["--base", "7"], ["7", "8", "7"]])
+def test_invalid_arguments_are_a_usage_error(world, github, numbers) -> None:
     proc = run(world, github, *numbers)
     assert proc.returncode == 2
     assert not github.network_calls()
