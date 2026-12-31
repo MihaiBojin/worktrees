@@ -197,6 +197,7 @@ EVENTS: dict[str, dict] = {
         "ff_only": bool,
         "branch": str,
         "remote": str,
+        "destination": str,
         "replace": bool,
         "pushed": str,
         "previous": str,

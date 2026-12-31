@@ -626,3 +626,67 @@ def test_exceptions_are_the_top_level_list_alone(text, names) -> None:
 def test_an_exception_list_it_cannot_read_is_refused(text) -> None:
     with pytest.raises(Refused, match=r"\.releasetools\.yaml line \d"):
         releasetools.exceptions(text)
+
+
+@pytest.mark.parametrize("args", [(), ("--ff-only",)])
+def test_push_to_another_name_preserves_tracking(world, args) -> None:
+    bare = upstream(world)
+    world.git("switch", "-c", "local")
+    first = world.commit("file", "first")
+    pushed(world, "local")
+    created = gw_push(world, "--to", "review/topic", *args)
+    assert created.returncode == 0, created.stderr
+    assert "local to origin/review/topic" in created.stdout
+    assert on_remote(bare, "review/topic") == first
+    second = world.commit("file", "second")
+    updated = gw_push(world, "--to", "review/topic", *args, "--json")
+    assert updated.returncode == 0, updated.stderr
+    result = json.loads(updated.stdout)
+    assert (result["branch"], result["destination"]) == ("local", "review/topic")
+    assert (result["previous"], result["pushed"]) == (first, second)
+    assert on_remote(bare, "review/topic") == second
+    assert on_remote(bare, "local") == first
+    assert world.git("rev-parse", "--abbrev-ref", "@{u}") == "origin/local"
+
+
+def test_push_to_checks_remote_work_and_leases_the_destination(world) -> None:
+    bare = upstream(world)
+    world.git("switch", "-c", "review")
+    old = world.commit("other", "other")
+    pushed(world, "review")
+    world.git("switch", "-c", "local", "main")
+    tip = world.commit("file", "new")
+    refused = gw_push(world, "--to", "review", "--json")
+    assert refused.returncode == 3
+    assert json.loads(refused.stdout)["refused"] == "remote-only"
+    assert "origin/review" in refused.stderr
+    assert "gw push --to review --replace" in refused.stderr
+    assert on_remote(bare, "review") == old
+    replaced = gw_push(world, "--to", "review", "--replace")
+    assert replaced.returncode == 0, replaced.stderr
+    assert on_remote(bare, "review") == tip
+    assert not on_remote(bare, "local")
+
+
+def test_push_to_protects_the_remote_head(world) -> None:
+    bare = upstream(world)
+    old = on_remote(bare, "main")
+    world.git("switch", "-c", "local")
+    world.commit("file", "new")
+    refused = gw_push(world, "--to", "main")
+    assert refused.returncode == 3
+    assert "head branch" in refused.stderr
+    assert on_remote(bare, "main") == old
+
+
+@pytest.mark.parametrize("name", ["", "HEAD", "refs/heads/topic", "a:b", "@{-1}"])
+def test_push_to_requires_a_literal_branch_name(world, name) -> None:
+    upstream(world)
+    world.git("switch", "-c", "local")
+    result = gw_push(world, "--to", name)
+    assert result.returncode == 3, result.stderr
+    assert "invalid destination branch" in result.stderr
+
+
+def test_push_to_cannot_publish_a_tag(world) -> None:
+    assert gw_push(world, "--to", "topic", "--tag", "v1").returncode == 2
