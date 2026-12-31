@@ -1,6 +1,6 @@
 # worktrees, as an agent plugin
 
-Six skills for Claude Code and Codex over the worktrees CLI. Each is
+Seven skills for Claude Code and Codex over the worktrees CLI. Each is
 `/worktrees:NAME` in Claude Code and `$worktrees:NAME` in Codex, and an agent
 reaches for one on its own when a task matches its description, except
 `preflight`, which runs only when you call it.
@@ -9,6 +9,7 @@ reaches for one on its own when a task matches its description, except
 | --- | --- |
 | `fast-forward` | brings this branch level with the head branch, through each rebase conflict |
 | `ci-checks` | reads a pull request's checks as JSON, and waits for them |
+| [`merge`](skills/merge/SKILL.md) | merges existing GitHub pull requests once or periodically and handles CI failures |
 | `describe-pr` | checks a pull request's title and body against its diff, and fixes them |
 | `ship-it` | commits, pushes, opens the pull request, fixes CI and merges, unassisted, for this checkout or the branches it is given; or ships the open pull requests it is given. Pushes to the head branch where the repository uses no pull requests |
 | `prune` | removes the worktrees and branches the CLI proves finished, after asking |
@@ -124,6 +125,25 @@ job's log.
 `gw ci-retry NUMBER --wait --json` reruns GitHub jobs that no runner picked
 up, 15 minutes to 4 hours apart, for up to 24 hours. `ship-it` runs it in the
 background and merges when the checks pass. A failing test is never rerun.
+
+## Merge open pull requests
+
+Use `$worktrees:merge` in Codex or `/worktrees:merge` in Claude Code.
+
+| Request | Scope |
+| --- | --- |
+| Merge this PR | The named PR or the current branch's open PR |
+| Merge all PRs in this repo | The open PRs at the start |
+| Check every five minutes and merge all open PRs | Open PRs on each pass, including new ones |
+
+[`gw merge-ready`](../docs/commands/merge-ready.md) checks reviews, retries
+jobs that had no runner and merges passing PRs. Only failed checks go to
+the agent for diagnosis. The agent verifies the commit, tests the fix and
+pushes it as a fast-forward. The worker checks the new commit before merging.
+
+A watch lasts for the session. A recurring job that must outlive the session
+needs a scheduler. The skill grants no extra permissions. Use `ship-it` for
+unpublished changes, GitLab or releases that require signed tags.
 
 ## Pull request descriptions
 

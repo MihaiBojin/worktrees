@@ -136,6 +136,15 @@ __worktrees_ci-retry() {
         '(-h --help)'{-h,--help}'[show the help and exit]'
 }
 
+__worktrees_merge-ready() {
+    _arguments -s \
+        '--all[process all open pull requests]' \
+        '--wait[wait for this set of reviews]' \
+        '--watch[repeat for all open reviews]:seconds:' \
+        '--json[one JSON report per pass]' \
+        '(-h --help)'{-h,--help}'[show the help and exit]'
+}
+
 __worktrees_merge() {
     _arguments -s \
         '--match-head-commit[refuse unless NUMBER is still at this head commit]:sha:' \
@@ -243,6 +252,7 @@ _gw() {
                 update) __worktrees_update ;;
                 push) __worktrees_push ;;
                 ci-retry) __worktrees_ci-retry ;;
+                merge-ready) __worktrees_merge-ready ;;
                 merge) __worktrees_merge ;;
                 stack-link) __worktrees_stack-link ;;
                 check)

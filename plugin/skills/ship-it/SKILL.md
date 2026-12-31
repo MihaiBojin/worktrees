@@ -8,7 +8,9 @@ description: >
   each in turn. With numbers, those open reviews, a stack bottom first. Then fix
   failing CI, merge, and report what was fixed. In a repository that uses no
   pull requests, push to the head branch instead. Use when the user asks to
-  ship, merge or land a change, a branch or a pull request. With
+  ship or land a change, a branch or a GitLab merge request. For existing
+  GitHub PRs alone, use the merge skill unless the user names ship-it or
+  needs its release or description steps. With
   --hold-merge, stop before the merge and print the command that makes it.
 argument-hint: "[NUMBER | BRANCH ...] [--hold-merge] [--update=merge]"
 allowed-tools:

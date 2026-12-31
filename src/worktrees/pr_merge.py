@@ -498,7 +498,29 @@ def _landed(
     ) else None
 
 
-def merge(number: int, sha: str, subject: str | None, body: str | None) -> dict:
+def require_green(snapshot: dict) -> None:
+    """Unattended merges need a successful check and no outstanding review."""
+    pr = snapshot["pr"]
+    if pr["autoMerge"]:
+        raise Refused("GitHub auto-merge is already enabled")
+    if pr["reviewDecision"] not in (None, "", "APPROVED"):
+        raise Refused(f"review decision is {pr['reviewDecision']}")
+    if pr["mergeable"] != "MERGEABLE":
+        raise Refused(f"mergeability is {pr['mergeable']}")
+    if snapshot["checksState"] != "passed" or not any(
+        check["state"] == "SUCCESS" for check in snapshot["checks"]
+    ):
+        raise Refused("no passing CI result")
+
+
+def merge(
+    number: int,
+    sha: str,
+    subject: str | None,
+    body: str | None,
+    *,
+    ready_on: tuple[str, str] | None = None,
+) -> dict:
     """Submit one merge after rechecking its head, CI and stack membership.
 
     In a native stack the merge carries every open member below the named
@@ -511,6 +533,8 @@ def merge(number: int, sha: str, subject: str | None, body: str | None) -> dict:
     if selected is None or selected[0] != "gh":
         raise Refused("gw merge supports GitHub pull requests")
     scope = wait_stack(lambda: _scope(repository, number))
+    if ready_on and (scope.lower or (repository, scope.base) != ready_on):
+        raise Refused(f"#{number} cannot merge alone into {ready_on[1]}")
     lower = [n for n, _ in scope.lower]
     above = [n for n, _ in scope.above]
     heads = dict(scope.lower + scope.above)
@@ -536,6 +560,10 @@ def merge(number: int, sha: str, subject: str | None, body: str | None) -> dict:
     snapshot = _snapshot(number)
     pr = snapshot["pr"]
     _ready(snapshot, sha)
+    if ready_on:
+        if pr["repository"] != repository:
+            raise Refused("the default repository changed")
+        require_green(snapshot)
     if subject is None or body is None:
         trailers = pr["trailers"]
         if body is None and trailers is None:

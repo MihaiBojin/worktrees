@@ -135,6 +135,7 @@ describes its flags. The guides cover these tasks:
 | [`gw push [--to BRANCH | --tag NAME]`](docs/commands/push.md) | Push a checked branch or publish one existing tag |
 | [`gw check ci [NUMBER]`](docs/commands/check-ci.md) | Read or wait for checks on a GitHub pull request or GitLab merge request |
 | [`gw ci-retry NUMBER`](docs/commands/ci-retry.md) | Rerun GitHub Actions jobs that no runner picked up, and wait for the answer |
+| [`gw merge-ready`](docs/commands/merge-ready.md) | Merge GitHub pull requests with passing checks once or on a schedule |
 | [`gw merge NUMBER...`](docs/commands/merge.md) | Squash checked GitHub pull requests, including native stacks |
 | [`gw stack-link NUMBER...`](docs/commands/stack-link.md) | Link a GitHub pull request to its open parents or link a list in order |
 | [`gw check config`](docs/commands/check-config.md) | Check repository and plugin configuration |
@@ -295,9 +296,10 @@ rules that apply to them.
 
 ## Agent plugin
 
-The [agent plugin](plugin/README.md) provides six skills for Claude Code
+The [agent plugin](plugin/README.md) provides seven skills for Claude Code
 and Codex. They update branches through conflicts, inspect checks, maintain
-pull request descriptions, ship changes through merge, prune approved
+pull request descriptions, [merge open pull requests](plugin/README.md#merge-open-pull-requests),
+ship changes through merge, prune approved
 worktrees and configure permissions. In repositories that set
 `release_tag_by: user`, shipping includes the exact signed tags for version changes
 in confirmed merges. See the [shipping guide](plugin/README.md#ship-it).

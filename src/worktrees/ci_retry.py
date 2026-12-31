@@ -165,7 +165,12 @@ def _rerun(repository: str, run: dict) -> None:
 
 
 def step(
-    number: int | None, commit: str, workflow: str, now: float | None = None
+    number: int | None,
+    commit: str,
+    workflow: str,
+    now: float | None = None,
+    *,
+    expected: tuple[str, str] | None = None,
 ) -> dict:
     """Read one pull request or commit, and rerun what is due."""
     now = time.time() if now is None else now
@@ -177,6 +182,10 @@ def step(
     if number is not None:
         pull = _pull(repository, number)
         sha = str(pull["head"].get("sha"))
+        if expected and (
+            (repository, sha) != expected or pull.get("draft") is not False
+        ):
+            raise Refused(f"#{number} changed before the retry")
         if pull.get("state") != "open":
             over = "merged" if pull.get("merged") else "closed"
     key = f"{repository}#{number}" if number is not None else f"{repository}@{sha}"
