@@ -442,7 +442,9 @@ def test_watch_rediscovers_within_one_allowed_repo(
     cmd = argv("gw", "q", command, flag, value, "--repo", GH, "--json")
     cmd[2] = (
         "from worktrees import queued; import sys; "
-        "queued.time.sleep = lambda n: print(n, file=sys.stderr); " + cmd[2]
+        "from types import SimpleNamespace; "
+        "queued.time = SimpleNamespace(sleep=lambda n: print(n, file=sys.stderr)); "
+        + cmd[2]
     )
     proc = subprocess.run(
         cmd,
