@@ -32,6 +32,7 @@ allowed-tools:
   - Bash(git show:*)
   - Bash(git rev-parse:*)
   - Bash(git rev-list:*)
+  - Bash(git range-diff:*)
   - Bash(git merge --ff-only:*)
   - Bash(git switch --create:*)
   - Bash(git switch --no-guess:*)
@@ -75,7 +76,7 @@ when the user explicitly requires updates that preserve branch history.
 Read `--queued` before any write. It authorizes only publication through
 the [queue labels](#queue-labels). Reject it with `--hold-merge`, direct
 publication or a release needing signed tags. Never infer permission to
-rewrite remote history. `--hold-merge` holds both the merge and release publication.
+rewrite remote history beyond [step 4's checked replacement](#replacing-the-remote-copy). `--hold-merge` holds both the merge and release publication.
 
 The user invoking this skill approves every step below for what it ships.
 For this checkout's change, that is the branch, the commits, the pushes,
@@ -394,12 +395,47 @@ It fetches the default remote and pushes the branch checked out, with
 `--set-upstream` when the remote lacks it and under a lease otherwise.
 `REMOTE`, in the other steps, is that remote: the remote in `gw list --json`'s
 `head.ref`, such as `origin` in `refs/remotes/origin/main`. Exit 3 with
-`refused` set is a blocker: `remote-only` means the remote copy holds
+`refused` set means nothing was sent: `remote-only` means the remote copy holds
 commits the branch lacks, `merged` that the branch still carries commits
 the head branch merged. Run step 3 once for `merged`, then push again; a
-second refusal, and any `remote-only`, is reported with the commits stderr
-lists. Exit 1 is a push git rejected: report it. Never pass `--replace`,
-and never push with `git push`.
+second `merged` is a blocker, reported with the commits stderr lists. For
+`remote-only`, go on with [replacing the remote copy](#replacing-the-remote-copy).
+Exit 1 is a push git rejected: report it. Never push with `git push`.
+
+### Replacing the remote copy
+
+A rebase leaves the old versions of its commits on the remote, and `gw push`
+cannot always tell that they are old. Replacing them is safe when their work
+is in the branch: the push holds a lease, and GitHub shows it on the pull
+request and keeps the old commits for a while. Do it without asking, in the
+default update mode only, never with `--update=merge` or on the head branch.
+
+First account for every commit stderr lists. `PREVIOUS` is `previous` in the
+refused run's JSON:
+
+```sh
+git range-diff 'refs/remotes/REMOTE/HEAD_BRANCH..PREVIOUS' 'refs/remotes/REMOTE/HEAD_BRANCH..HEAD'
+git show 'COMMIT'
+```
+
+A listed commit is accounted for when a commit of the branch or the head
+branch carries its change, or when this run dropped the change on purpose.
+A difference that comes from the new base or a resolved conflict is fine.
+When all are accounted for, push:
+
+```sh
+gw push --replace --json
+```
+
+Its `previous` must be `PREVIOUS`. Any other commit means that somebody
+pushed in between: account for the new commits too, and report any that the
+push removed. Record the replacement with `PREVIOUS` in full, the commit
+that restores the old copy.
+
+A commit whose change is in neither place, such as another person's fix or a
+merge with its own conflict resolution, is a reason to believe that work
+would be lost. Do not replace it: that is a blocker, reported with the
+commit and what is missing.
 
 ## 5. Open the review
 

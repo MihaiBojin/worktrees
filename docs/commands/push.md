@@ -100,7 +100,8 @@ another clone's commit by either route and then dropped it, with
 `git reset --hard`, `git rebase --onto` or an interactive rebase, is
 refused, and `--replace` pushes over it once that commit is checked.
 
-`--replace` lifts this check, for a person who has read each commit listed:
+`--replace` lifts this check, for a person or an agent that has checked each
+commit listed:
 a commit another clone made, pulled here and then edited, reads as one the
 branch lacks.
 
