@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import NoReturn
 
 import pytest
-from conftest import World, env_for
+from conftest import env_for
 
 from worktrees.cli import _COMMANDS, command_rows, shortcuts
 
@@ -120,13 +120,18 @@ def test_the_gw_function_stays_small() -> None:
 # --------------------------------------------------------------------------
 
 
-def _fake(tmp_path: Path, name: str, script: str) -> Path:
-    """A stand-in binary, so the function is what is under test."""
+def _fake(
+    tmp_path: Path, payload: bytes | None, code: int = 0, *, complete: bool = False
+) -> Path:
+    """A shared gw prints the test's bytes, or its arguments for a shortcut."""
     bin_dir = tmp_path / "bin"
-    bin_dir.mkdir(exist_ok=True)
-    exe = bin_dir / name
-    exe.write_text(script)
-    exe.chmod(0o755)
+    bin_dir.mkdir()
+    (bin_dir / "gw").symlink_to(ROOT / "tests/fixtures/gw")
+    (bin_dir / "status").write_text(str(code))
+    if payload is not None:
+        (bin_dir / "output").write_bytes(payload)
+    if complete:
+        (bin_dir / "complete").touch()
     return bin_dir
 
 
@@ -192,32 +197,15 @@ def _drive(
     return process, cwd_file.read_bytes()
 
 
-def _cli_binaries(world: World) -> Path:
-    bin_dir = world.root / "bin"
-    bin_dir.mkdir()
-    binary = bin_dir / "gw"
-    binary.write_text(
-        f"#!{sys.executable}\nfrom worktrees.cli import gw\nraise SystemExit(gw())\n"
-    )
-    binary.chmod(0o755)
-    return bin_dir
-
-
 def _printing(tmp_path: Path, target: Path, code: int = 0) -> Path:
     """A gw that prints `target` as its destination and exits `code`."""
-    return _fake(
-        tmp_path,
-        "gw",
-        f"#!{sys.executable}\nimport os\n"
-        f"os.write(1, {os.fsencode(target.resolve())!r} + b'\\n')\n"
-        f"raise SystemExit({code})\n",
-    )
+    return _fake(tmp_path, os.fsencode(target.resolve()) + b"\n", code)
 
 
 @pytest.mark.parametrize("shell", ["fish", "zsh"])
 @pytest.mark.parametrize("name", SHORTCUTS)
 def test_a_shortcut_forwards_its_words_arguments_and_exit_code(tmp_path, shell, name):
-    bin_dir = _fake(tmp_path, "gw", '#!/bin/sh\nprintf "%s\\n" "$@"\nexit 4\n')
+    bin_dir = _fake(tmp_path, None, 4)
     process, cwd = _drive(shell, bin_dir, [name, "--only", "two words"], tmp_path)
     assert process.returncode == 4, process.stderr
     assert process.stdout.decode().splitlines() == [
@@ -288,7 +276,7 @@ def test_add_and_list_stay_put_when_the_command_fails(tmp_path, shell, words):
 @pytest.mark.parametrize("shell", ["fish", "zsh"])
 def test_gw_stays_put_on_empty_output(tmp_path, shell):
     """remove prints nothing when the caller should not move."""
-    bin_dir = _fake(tmp_path, "gw", "#!/bin/sh\nexit 0\n")
+    bin_dir = _fake(tmp_path, b"")
     process, cwd = _drive(shell, bin_dir, ["gwr", "x"], tmp_path)
     assert process.returncode == 0, process.stderr
     assert process.stdout == b""
@@ -303,9 +291,7 @@ def test_gw_stays_put_on_empty_output(tmp_path, shell):
 def test_gw_prints_captured_output_that_is_not_a_directory(tmp_path, shell, payload):
     """The function cannot tell a destination from data by looking, so it
     asks whether what it has is somewhere to go, and prints it when not."""
-    bin_dir = _fake(
-        tmp_path, "gw", f"#!{sys.executable}\nimport os\nos.write(1, {payload!r})\n"
-    )
+    bin_dir = _fake(tmp_path, payload)
     process, cwd = _drive(shell, bin_dir, ["gwa", "x"], tmp_path)
     assert process.returncode == 0, process.stderr
     assert process.stdout == payload
@@ -318,12 +304,7 @@ def test_gw_prints_captured_output_that_is_not_a_directory(tmp_path, shell, payl
 )
 def test_data_output_passes_through_on_failure(tmp_path, shell, words):
     payload = b'{"error": "cleanup failed"}\n\n'
-    bin_dir = _fake(
-        tmp_path,
-        "gw",
-        f"#!{sys.executable}\nimport os\nos.write(1, {payload!r})\n"
-        "raise SystemExit(4)\n",
-    )
+    bin_dir = _fake(tmp_path, payload, 4)
     process, cwd = _drive(shell, bin_dir, words, tmp_path)
     assert process.returncode == 4, process.stderr
     assert process.stdout == payload
@@ -476,7 +457,7 @@ def test_gw_navigates_through_list_matching(world, shell, query):
     world.git("worktree", "add", "-b", "fix-parser", str(target), "main")
     words = ["gw", "list", str(target) if query == "path" else query]
     process, cwd = _drive(
-        shell, _cli_binaries(world), words, world.repo, env_for(world), answer=b""
+        shell, world.cli_bin, words, world.repo, env_for(world), answer=b""
     )
     assert process.returncode == 0, process.stderr
     assert process.stdout == b""
@@ -489,7 +470,7 @@ def test_gwm_lands_in_the_worktree_on_the_head_branch(world, shell):
     target = world.root / "main checkout"
     world.git("worktree", "add", "--quiet", str(target), "main")
     process, cwd = _drive(
-        shell, _cli_binaries(world), ["gwm"], world.repo, env_for(world), answer=b""
+        shell, world.cli_bin, ["gwm"], world.repo, env_for(world), answer=b""
     )
     assert process.returncode == 0, process.stderr
     assert process.stdout == b""
@@ -500,7 +481,7 @@ def test_gwm_lands_in_the_worktree_on_the_head_branch(world, shell):
 @pytest.mark.parametrize("words", [["gw", "add"], ["gw", "a"], ["gwa"]])
 def test_add_lands_in_the_new_worktree(world, shell, words):
     process, cwd = _drive(
-        shell, _cli_binaries(world), [*words, "topic"], world.repo, env_for(world)
+        shell, world.cli_bin, [*words, "topic"], world.repo, env_for(world)
     )
     assert process.returncode == 0, process.stderr
     assert process.stdout == b""
@@ -512,7 +493,7 @@ def test_add_lands_in_the_new_worktree(world, shell, words):
 @pytest.mark.parametrize("name", ["version", "v"])
 def test_gw_subcommands_take_precedence_and_list_is_the_escape(world, shell, name):
     target = world.worktree(name)
-    bin_dir = _cli_binaries(world)
+    bin_dir = world.cli_bin
     process, cwd = _drive(shell, bin_dir, ["gw", name], world.repo, env_for(world))
     assert process.returncode == 0, process.stderr
     assert process.stdout
@@ -528,7 +509,7 @@ def test_gw_subcommands_take_precedence_and_list_is_the_escape(world, shell, nam
 def test_ambiguous_navigation_lists_matching_paths_without_a_terminal(world, shell):
     targets = [world.worktree(name) for name in ("fix-one", "fix-two")]
     process, cwd = _drive(
-        shell, _cli_binaries(world), ["gw", "list", "fix"], world.repo, env_for(world)
+        shell, world.cli_bin, ["gw", "list", "fix"], world.repo, env_for(world)
     )
     assert process.returncode == 0, process.stderr
     assert b"WORKTREE" in process.stdout
@@ -541,7 +522,7 @@ def test_gw_missing_name_does_not_move(world, shell):
     world.worktree("one")
     process, cwd = _drive(
         shell,
-        _cli_binaries(world),
+        world.cli_bin,
         ["gw", "list", "absent"],
         world.repo,
         env_for(world),
@@ -559,7 +540,7 @@ def test_navigation_reaches_a_real_main_path_ending_in_newline(world, shell):
     linked = world.worktree("topic")
     process, cwd = _drive(
         shell,
-        _cli_binaries(world),
+        world.cli_bin,
         ["gw", "list", "main"],
         linked,
         env_for(world),
@@ -585,7 +566,7 @@ def test_navigation_reaches_a_real_main_path_ending_in_newline(world, shell):
 def test_real_gw_data_and_subcommands_keep_the_callers_directory(world, shell, words):
     target = world.worktree("one")
     process, cwd = _drive(
-        shell, _cli_binaries(world), ["gw", *words], world.repo, env_for(world)
+        shell, world.cli_bin, ["gw", *words], world.repo, env_for(world)
     )
     assert process.returncode == 0, process.stderr
     assert process.stdout
@@ -597,7 +578,7 @@ def test_real_gw_data_and_subcommands_keep_the_callers_directory(world, shell, w
 @pytest.mark.parametrize("shell", ["fish", "zsh"])
 def test_a_shortcuts_help_names_what_it_runs(world, shell):
     process, cwd = _drive(
-        shell, _cli_binaries(world), ["gwpa!", "--help"], world.repo, env_for(world)
+        shell, world.cli_bin, ["gwpa!", "--help"], world.repo, env_for(world)
     )
     assert process.returncode == 0, process.stderr
     assert b"gwpa! runs gw prune --delete all --yes" in b" ".join(
@@ -619,7 +600,7 @@ def test_json_after_the_option_separator_is_a_worktree_name(world, shell, entry)
     )
     process, cwd = _drive(
         shell,
-        _cli_binaries(world),
+        world.cli_bin,
         words,
         world.repo if entry == "gw" else target,
         env_for(world),
@@ -636,7 +617,7 @@ def test_real_gwr_json_does_not_move_the_caller(world, shell):
     target = world.worktree("topic")
     process, cwd = _drive(
         shell,
-        _cli_binaries(world),
+        world.cli_bin,
         ["gwr", "--json", "--keep-branch", "--yes", "topic"],
         world.repo,
         env_for(world),
@@ -653,7 +634,7 @@ def test_ambiguous_gw_navigation_uses_the_list_picker(world, shell):
     target = world.worktree("fix-two")
     process, cwd = _drive(
         shell,
-        _cli_binaries(world),
+        world.cli_bin,
         ["gw", "list", "fix"],
         world.repo,
         env_for(world),
@@ -669,7 +650,7 @@ def test_ambiguous_gw_navigation_uses_the_list_picker(world, shell):
 def test_json_is_forwarded_when_a_relative_directory_has_its_name(world, shell):
     """`gw select-main`, whose JSON is short enough to be a path; `gw list`
     prints more than a path may hold."""
-    bin_dir = _cli_binaries(world)
+    bin_dir = world.cli_bin
     payload = subprocess.check_output(
         [str(bin_dir / "gw"), "select-main", "--json"],
         cwd=world.repo,

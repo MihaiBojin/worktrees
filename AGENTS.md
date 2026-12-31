@@ -13,7 +13,9 @@ uv run --no-sync pytest tests -m integration
 uv run --no-sync pre-commit run --all-files
 ```
 
-pytest runs one pytest-xdist worker per core. Add `-n0` to run in one process,
+On macOS pytest defaults to half the CPUs (at least one worker), so two runs
+can share a Mac. Set `-n N` or `PYTEST_XDIST_AUTO_NUM_WORKERS` to override
+it. Other systems use pytest-xdist’s default. Add `-n0` to run in one process,
 which `-x` and `--pdb` need.
 
 `pre-commit run --all-files` reads `git ls-files`, so a file that is new and

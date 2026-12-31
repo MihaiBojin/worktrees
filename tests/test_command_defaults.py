@@ -6,7 +6,7 @@ import os
 import pytest
 from conftest import env_for
 from test_cli import run
-from test_shims import _cli_binaries, _drive, _fake
+from test_shims import _drive, _fake
 
 
 @pytest.mark.parametrize("suffix", [(), ("--table",), ("--json",)])
@@ -93,7 +93,7 @@ def test_terminal_listing_changes_directory(world, shell, words, answer):
     target = world.worktree("topic")
     p, cwd = _drive(
         shell,
-        _cli_binaries(world),
+        world.cli_bin,
         ["gw", *words],
         world.repo,
         env_for(world),
@@ -111,9 +111,7 @@ def test_terminal_listing_changes_directory(world, shell, words, answer):
 )
 def test_nonterminal_listing_keeps_the_callers_directory(world, shell, words):
     target = world.worktree("topic")
-    p, cwd = _drive(
-        shell, _cli_binaries(world), ["gw", *words], world.repo, env_for(world)
-    )
+    p, cwd = _drive(shell, world.cli_bin, ["gw", *words], world.repo, env_for(world))
     assert p.returncode == 0, p.stderr
     assert os.fsencode(target) in p.stdout
     assert p.stdout != os.fsencode(target) + b"\n"
@@ -138,12 +136,7 @@ def test_terminal_metadata_never_treats_directory_text_as_a_destination(
     target = tmp_path / "existing\n"
     target.mkdir()
     payload = os.fsencode(target) + b"\n"
-    binary = (
-        "#!/usr/bin/env python3\nimport os, sys\n"
-        "if sys.argv[1:] == ['--complete']: print('list\\tlist')\n"
-        f"else: os.write(1, {payload!r})\n"
-    )
-    bin_dir = _fake(tmp_path, "gw", binary)
+    bin_dir = _fake(tmp_path, payload, complete=True)
     p, cwd = _drive(shell, bin_dir, ["gw", *words], tmp_path, answer=b"")
     assert p.returncode == 0, p.stderr
     assert p.stdout == payload
@@ -176,7 +169,7 @@ def test_terminal_list_selects_sole_main(world, shell, words):
     query = "main" in words
     p, cwd = _drive(
         shell,
-        _cli_binaries(world),
+        world.cli_bin,
         ["gw", *words],
         subdirectory,
         env_for(world),
@@ -200,7 +193,7 @@ def test_terminal_metadata_preserves_subdirectory_in_sole_main(world, shell, wor
     subdirectory.mkdir()
     p, cwd = _drive(
         shell,
-        _cli_binaries(world),
+        world.cli_bin,
         ["gw", *words],
         subdirectory,
         env_for(world),

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import subprocess
 from pathlib import Path
 
 import conftest
@@ -67,3 +68,29 @@ def test_the_environment_says_what_it_needs_and_no_more() -> None:
     }
     assert env["HOME"] == str(FakeWorld.root)
     assert env["GIT_CONFIG_NOSYSTEM"] == "1"
+
+
+def test_shared_wrappers_keep_each_network_private(tmp_path, network_tools, cli_bin):
+    def make_network(name: str) -> conftest.Network:
+        root = tmp_path / name
+        root.mkdir()
+        return conftest.Network(conftest.World(root, cli_bin), network_tools)
+
+    first = make_network("first")
+    second = make_network("second")
+    for tool in ("git", "gh", "glab"):
+        assert (first.bin / tool).samefile(second.bin / tool)
+
+    first.answer({"$view": ["a", "b"]})
+    second.answer({"$view": ["c", "d"]})
+    for net, expected in [(first, '"a"'), (second, '"c"'), (first, '"b"')]:
+        result = subprocess.check_output(["gh", "pr", "view"], env=net.env(), text=True)
+        assert result.strip() == expected
+    assert second.calls() == [["gh", "pr", "view"]]
+
+    (first.bin / "gh").unlink()
+    first.intercept("    sys.exit(7)\n")
+    assert (second.bin / "gh").is_file()
+    assert subprocess.run(["git", "--version"], env=first.env()).returncode == 7
+    subprocess.run(["git", "--version"], env=second.env(), check=True)
+    assert second.calls()[-1] == ["git", "--version"]
