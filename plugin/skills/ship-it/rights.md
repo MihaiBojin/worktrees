@@ -6,10 +6,11 @@ checks for them before it starts and names any that are missing; it never
 writes them.
 
 Each rule matches a command's prefix, so a rule for `gw push` also admits a
-trailing `--replace`. The skill never writes that flag, or `--force`, and
-`tests/test_plugin.py` checks its commands. Every branch push in ship-it goes through
+trailing `--replace`. The skill passes that flag only after it has found the
+work of every commit it replaces in the branch or the head branch, and never
+`--force`; `tests/test_plugin.py` checks its commands. Every branch push in ship-it goes through
 `gw push`, which refuses one that would delete a commit only the remote
-holds or bring back commits the head branch merged, and every rebase
+holds, without `--replace`, or bring back commits the head branch merged, and every rebase
 through `gw fast-forward`, and every merge through `gw merge`. The rules
 are allow rules only. Both clients allow ordinary `git push` commands for
 publication authorized by the user and repository policy. Raw pushes,
@@ -120,7 +121,6 @@ scripts. A prefix such as `git -C PATH push` does not match `git push`.
 Aliases, other API clients and scripts can also fall outside these rules.
 An unmatched command follows the client's remaining policy; a prompt is
 not guaranteed. The `gw push` allow rule also admits `--replace`, which
-the skills prohibit but these prefix rules cannot exclude at every
-argument position. Keep the sandbox and approval policy in place; do not
+the skills use only after a check that these prefix rules cannot enforce. Keep the sandbox and approval policy in place; do not
 treat these rules as complete enforcement of every operation an agent can
 perform.

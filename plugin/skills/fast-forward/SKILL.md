@@ -172,8 +172,9 @@ After a `rebased` result on a branch the remote already has, push it so its
 open request shows the rebased commits. After a rotation, run it when the
 user asked for the new branch to be pushed. The client asks before it runs
 unless the user's own rules allow it. A refusal exits 3 with `refused` set
-and the commits it found on stderr: report them. `remote-only` means the
-remote copy holds commits this branch lacks; `merged` means the branch
+and the commits it found on stderr. `merged` means the branch
 still carries commits the head branch merged, and running this skill again
-drops them. Never push with `git push` instead, and never pass `--replace`:
-it is for a person who has read the commits listed.
+drops them. `remote-only` means the remote copy holds commits this branch
+lacks: when they are only older versions of its own, replace them as
+[ship-it](../ship-it/SKILL.md#replacing-the-remote-copy) describes, without
+asking; otherwise report them. Never push with `git push` instead.

@@ -573,8 +573,16 @@ def test_ship_it_never_writes_a_flag_that_bypasses_or_forces() -> None:
     flags = ("--force", "-f", "--admin", "--auto", "--delete-branch", "-A")
     for command in commands:
         words = shlex.split(command.replace('"$(cat FILE)"', "FILE"))
-        for flag in (*flags, "--replace"):
+        for flag in flags:
             assert flag not in words, command
+
+
+def test_ship_it_replaces_a_remote_copy_only_after_the_check() -> None:
+    text = SHIP_IT.read_text()
+    replacing = re.findall(r"^gw push .*--replace.*$", text, re.M)
+    assert replacing == ["gw push --replace --json"]
+    section = text.split("### Replacing the remote copy", 1)[1].split("\n## ", 1)[0]
+    assert section.index("git range-diff") < section.index(replacing[0])
 
 
 def test_ship_it_deletes_only_named_branches_proved_merged() -> None:

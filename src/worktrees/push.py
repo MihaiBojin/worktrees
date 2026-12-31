@@ -130,7 +130,7 @@ def push(
     """Push the current branch to the default remote after fetching it.
 
     `replace` lifts the check on commits only the remote copy holds, for a
-    person who has read them.
+    caller that has checked them.
     """
     if sync.offline():
         raise Refused(f"gw push uses the network, and {sync.OFFLINE} is set")
