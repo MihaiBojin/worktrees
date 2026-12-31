@@ -28,7 +28,8 @@ for a new pull request. `gw stack-link NUMBER` links its open parents.
 Install the CLI version that provides `gw merge` and `gw stack-link --base` along
 with the updated plugin. A plugin update alone does not update the CLI.
 
-The shared rules allow `gw q scope`, `gw q label` and `gw q merge`.
+The shared rules allow `gw q scope`, `gw q label`, `gw q run` and its
+older spelling `gw q merge`.
 They grant no `gw q repos allow` permission. Older client settings can
 still allow direct GitLab merges. Both skills submit through gw.
 

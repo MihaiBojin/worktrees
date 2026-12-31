@@ -65,7 +65,7 @@ def _fish_flags(path: str) -> set[str]:
     """The long flags gw.fish offers under `gw PATH`."""
     first, *rest = path.split()
     condition = (
-        f"'__worktrees_on_{first} {rest[0]}'"
+        f"'__worktrees_on_{first} {rest[0]}[ ']"
         if rest
         else f"'__worktrees_on {first}[ ']"
     )
@@ -336,6 +336,7 @@ def _fish_complete(world: World, prefix: str) -> set[str]:
 
 # What is typed, and the command whose --help says what it should offer.
 COMMAND_COMPLETIONS = [
+    ("gw aliases", "gw aliases"),
     ("gw version", "gw version"),
     ("gw v", "gw version"),
     ("gw sync", "main sync"),
@@ -359,7 +360,7 @@ COMMAND_COMPLETIONS = [
     ("gw branch create", "gw branch create"),
     ("gw branch status", "gw branch status"),
     ("gw branch prune", "gw branch prune"),
-    *((f"gw q {c}", f"gw q {c}") for c in ("scope", "repos", "label", "merge")),
+    *((f"gw q {c}", f"gw q {c}") for c in ("scope", "repos", "label", "run", "merge")),
     ("gwp --table", "gw prune"),
     *((name, " ".join(words)) for name, words in SHORTCUTS.items()),
 ]
@@ -531,7 +532,7 @@ CANDIDATES = [
     ("gwr! ", {"one"}),
     ("gwrk! ", {"one"}),
     ("gw branch ", {"create", "prune", "status"}),
-    ("gw q ", {"scope", "repos", "label", "merge"}),
+    ("gw q ", {"scope", "repos", "label", "run"}),
     ("gw branch status ", {"done", "main", "one"}),
     ("gwbs ", {"done", "main", "one"}),
     ("gwbp ", {"done", "main", "one"}),

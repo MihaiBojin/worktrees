@@ -38,7 +38,7 @@ The [queued skill](../../plugin/skills/queued/SKILL.md) handles repairs and
 returns the new commit to the worker.
 
 For unattended processing limited to marked reviews in allowed repositories,
-use [gw q merge](q.md). `merge-ready` takes its scope from the arguments.
+use [gw q run](q.md). `merge-ready` takes its scope from the arguments.
 
 ## Reports and exit codes
 

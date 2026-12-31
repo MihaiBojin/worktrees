@@ -269,7 +269,7 @@ assumes a plugin root or a checkout at a known path.
 | --- | --- |
 | `fast-forward` | `gw fast-forward --autostash --json`, then each rebase conflict until the branch is level |
 | `ci-checks` | `gw check ci --json`, `--wait` to wait without polling |
-| `queued` | `gw q merge` processes enrolled reviews on GitHub and GitLab. The agent handles repairs, rebases and conflicts. `gw merge-ready` handles immediate GitHub requests. |
+| `queued` | `gw q run` processes enrolled reviews on GitHub and GitLab. The agent handles repairs, rebases and conflicts. `gw merge-ready` handles immediate GitHub requests. |
 | `describe-pr` | checks a review's title and body against its diff, and edits them |
 | `prune` | `gw prune --json` and `gw branch status --json`, then the removals approved |
 | `ship-it` | ships branches or numbered reviews through CI and merge, syncs the head checkout, then deletes the local branches it merged. `--update=merge` selects `gw update` and `gw push --ff-only`. Repositories whose `.releasetools.yaml` sets `release_tag_by: user` use the installed `release:tag` for exact version tags on confirmed merge SHAs. |
@@ -512,7 +512,10 @@ word that is not a command is a usage error at exit 2 that suggests
 [QUERY]` uses the picker on terminal input; without a terminal, or with
 `--json` or `--table`, it prints matching metadata. `gw l` is `gw list`, and
 `gwl` is its shortcut. `gw select-main`, `gw main` and `gw m` change into the
-worktree with the head branch checked out, and `gwm` is their shortcut. `gwh`, `gw ls` and the help subcommand are absent.
+worktree with the head branch checked out, and `gwm` is their shortcut. `gwh` runs `gw aliases`.
+It groups the shortcuts from `command_rows()` and prints each expansion
+and description. Keep new shortcuts in the grouped listing. `gw ls` and
+the help subcommand are absent.
 
 A tool's version is asked through the tool's name, so `gw version` and `gw v` are the two spellings and no parser
 carries a `--version` flag.
@@ -600,7 +603,7 @@ when eight threads are asking at once.
 `gw sync` fetches every remote with `--prune --tags --no-prune-tags`, the
 default first, updates the default remote's HEAD and queries the forge for
 every local branch tip on eight threads. Every other command but
-`gw version`, `gw list`, `gw check ci`, `gw ci-retry`, `gw q`, `gw merge-ready`, `gw merge`, `gw stack-link`,
+`gw version`, `gw aliases`, `gw list`, `gw check ci`, `gw ci-retry`, `gw q`, `gw merge-ready`, `gw merge`, `gw stack-link`,
 `gw check config`, `gw fast-forward`, `gw update`, `gw push`, help and completion runs the
 same `sync.run` first when
 `sync.due` says so: the default remote's refs time is null or at least

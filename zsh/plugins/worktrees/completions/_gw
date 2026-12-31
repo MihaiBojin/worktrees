@@ -1,4 +1,4 @@
-#compdef gw worktrees gwa gwbc gwbp gwbs gwff gwl gwm gwp gwp! gwpa gwpa! gwpu gwr gwr! gwrk! gws
+#compdef gw worktrees gwa gwbc gwbp gwbs gwff gwh gwl gwm gwp gwp! gwpa gwpa! gwpu gwq gwqa gwqd gwql gwqrun gwr gwr! gwrk! gws
 
 # Flags as `gw <command> --help` lists them, and candidates from the CLI.
 # A shortcut completes as the gw command it runs: gwa as `gw add`.
@@ -23,6 +23,10 @@ __worktrees_sync() {
         '(-q --quiet)'{-q,--quiet}'[omit the summary]' \
         '(-v --verbose)'{-v,--verbose}'[print every command]' \
         '(-h --help)'{-h,--help}'[show the help and exit]'
+}
+
+__worktrees_aliases() {
+    _arguments '(-h --help)'{-h,--help}'[show the help and exit]'
 }
 
 __worktrees_version() {
@@ -134,7 +138,7 @@ __worktrees_q_repos() {
 
 __worktrees_q_label() {
     _arguments -s \
-        '--all[all open reviews]' \
+        '(-a --all)'{-a,--all}'[all open reviews]' \
         '--queued[add worktrees:queued]' \
         '--donotqueue[add worktrees:donotqueue]' \
         '--donotmerge[add worktrees:donotmerge]' \
@@ -144,9 +148,10 @@ __worktrees_q_label() {
         '(-h --help)'{-h,--help}'[show the help and exit]'
 }
 
-__worktrees_q_merge() {
+__worktrees_q_run() {
     _arguments -s \
         '--repo[limit to one allowed repository]:repository:' \
+        '--every[repeat after a duration such as 30s, 5m or 1h]:duration:' \
         '--watch[repeat after this many seconds]:seconds:' \
         '--json[print a JSON report]' \
         '(-h --help)'{-h,--help}'[show the help and exit]'
@@ -249,6 +254,7 @@ _gw() {
         gwbp) fixed=(branch prune) ;;
         gwbs) fixed=(branch status) ;;
         gwff) fixed=(fast-forward) ;;
+        gwh) fixed=(aliases) ;;
         gwl) fixed=(list) ;;
         gwm) fixed=(select-main) ;;
         gwp) fixed=(prune) ;;
@@ -256,6 +262,11 @@ _gw() {
         gwpa) fixed=(prune --delete all) ;;
         'gwpa!') fixed=(prune --delete all --yes) ;;
         gwpu) fixed=(push) ;;
+        gwq) fixed=(q scope) ;;
+        gwqa) fixed=(q label --queued) ;;
+        gwqd) fixed=(q label --donotqueue) ;;
+        gwql) fixed=(q repos list) ;;
+        gwqrun) fixed=(q run) ;;
         gwr) fixed=(remove) ;;
         'gwr!') fixed=(remove --yes) ;;
         'gwrk!') fixed=(remove --keep-branch --yes) ;;
@@ -277,6 +288,7 @@ _gw() {
         rest)
             case $words[1] in
                 sync) __worktrees_sync ;;
+                aliases) __worktrees_aliases ;;
                 version|v) __worktrees_version ;;
                 prune|p) __worktrees_prune ;;
                 add|a) __worktrees_add ;;
@@ -299,7 +311,8 @@ _gw() {
                         action) __worktrees_candidates commands 'queue command' q ;;
                         args)
                             case $words[1] in
-                                scope|repos|label|merge) __worktrees_q_$words[1] ;;
+                                scope|repos|label) __worktrees_q_$words[1] ;;
+                                run|merge) __worktrees_q_run ;;
                             esac
                             ;;
                     esac

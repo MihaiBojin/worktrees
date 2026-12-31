@@ -21,7 +21,7 @@ end
 
 function __worktrees_on_q
     set -l tokens (commandline -opc)
-    test "$tokens[2]" = q; and test "$tokens[3]" = "$argv[1]"
+    test "$tokens[2]" = q; and contains -- "$tokens[3]" $argv
 end
 
 complete -c gw -n '__worktrees_on q; and test (count (commandline -opc)) -eq 2' -a '(command gw q --complete)'
@@ -33,7 +33,7 @@ complete -c gw -n '__worktrees_on_q scope' -l json -d 'print a JSON report'
 complete -c gw -n '__worktrees_on_q scope' -s h -l help -d 'show the help and exit'
 complete -c gw -n '__worktrees_on_q repos' -l json -d 'print a JSON report'
 complete -c gw -n '__worktrees_on_q repos' -s h -l help -d 'show the help and exit'
-complete -c gw -n '__worktrees_on_q label' -l all -d 'all open reviews'
+complete -c gw -n '__worktrees_on_q label' -s a -l all -d 'all open reviews'
 complete -c gw -n '__worktrees_on_q label' -l queued -d 'add worktrees:queued'
 complete -c gw -n '__worktrees_on_q label' -l donotqueue -d 'add worktrees:donotqueue'
 complete -c gw -n '__worktrees_on_q label' -l donotmerge -d 'add worktrees:donotmerge'
@@ -41,10 +41,11 @@ complete -c gw -n '__worktrees_on_q label' -l shipit -d 'add worktrees:shipit'
 complete -c gw -n '__worktrees_on_q label' -l askahuman -d 'add worktrees:askahuman'
 complete -c gw -n '__worktrees_on_q label' -l json -d 'print a JSON report'
 complete -c gw -n '__worktrees_on_q label' -s h -l help -d 'show the help and exit'
-complete -c gw -n '__worktrees_on_q merge' -l repo -x -d 'limit to one allowed repository'
-complete -c gw -n '__worktrees_on_q merge' -l watch -x -d 'repeat after this many seconds'
-complete -c gw -n '__worktrees_on_q merge' -l json -d 'print a JSON report'
-complete -c gw -n '__worktrees_on_q merge' -s h -l help -d 'show the help and exit'
+complete -c gw -n '__worktrees_on_q run merge' -l repo -x -d 'limit to one allowed repository'
+complete -c gw -n '__worktrees_on_q run merge' -l every -x -d 'repeat after a duration such as 30s, 5m or 1h'
+complete -c gw -n '__worktrees_on_q run merge' -l watch -x -d 'repeat after this many seconds'
+complete -c gw -n '__worktrees_on_q run merge' -l json -d 'print a JSON report'
+complete -c gw -n '__worktrees_on_q run merge' -s h -l help -d 'show the help and exit'
 
 complete -c gw -f
 complete -c gw -n 'test (count (commandline -opc)) -eq 1' -a '(command gw --complete)'
@@ -55,6 +56,7 @@ complete -c gw -n '__worktrees_on sync' -s q -l quiet -d 'omit the summary'
 complete -c gw -n '__worktrees_on sync' -s v -l verbose -d 'print every command'
 complete -c gw -n '__worktrees_on sync' -s h -l help -d 'show the help and exit'
 
+complete -c gw -n '__worktrees_on aliases' -s h -l help -d 'show the help and exit'
 complete -c gw -n '__worktrees_on version v' -s h -l help -d 'show the help and exit'
 
 complete -c gw -n '__worktrees_on prune p' -l table -d 'assess without prompting; uncoloured table'

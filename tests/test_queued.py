@@ -135,6 +135,13 @@ def gitlab(names=(QUEUED,)) -> dict:
         ("label", "7"),
         ("label", "7", "--queued", "--donotqueue"),
         ("merge", "--watch", "0"),
+        ("run", "--every", "0m"),
+        ("run", "--every", "-5s"),
+        ("run", "--every", "300"),
+        ("run", "--every", "1d"),
+        ("run", "--every", "1.5h"),
+        ("run", "--every", "5m", "--watch", "300"),
+        ("run", "--every", "99999999999999h"),
         ("repos", "allow"),
         ("repos", "list", GH),
         ("auto", "mine"),
@@ -213,7 +220,8 @@ def test_account_or_project_change_revokes_access(world, network):
     assert not writes(network)
 
 
-def test_handoff_labels_only_and_verifies_readback(world, network):
+@pytest.mark.parametrize("batch", ["-a", "--all"])
+def test_handoff_labels_only_and_verifies_readback(world, network, batch):
     origin(world)
     data = github(review(names=()))
     api = data["$api"]
@@ -222,7 +230,7 @@ def test_handoff_labels_only_and_verifies_readback(world, network):
     api[REPO + "/issues/7/labels"] = []
     api[PR] = {"$sequence": [review(names=()), review(names=(QUEUED, SHIP))]}
     network.answer(data)
-    [row] = run(world, network, "label", "--all", "--queued", "--shipit")
+    [row] = run(world, network, "label", "--queued", batch, "--shipit")
     assert row["status"] == "queued"
     create, post = writes(network)
     assert "name=" + QUEUED in create
@@ -411,7 +419,18 @@ def test_queued_retry_or_repair(world, network, lost):
         assert result["checks"][0]["state"] == "FAILURE"
 
 
-def test_watch_rediscovers_within_one_allowed_repo(world, network):
+@pytest.mark.parametrize(
+    "command,flag,value,seconds",
+    [
+        ("run", "--every", "30s", 30),
+        ("run", "--every", "5m", 300),
+        ("run", "--every", "1h", 3600),
+        ("merge", "--watch", "300", 300),
+    ],
+)
+def test_watch_rediscovers_within_one_allowed_repo(
+    world, network, command, flag, value, seconds
+):
     network.answer(gitlab())
     run(world, network, "repos", "allow", GL)
     data = github(review(), review(8))
@@ -420,8 +439,15 @@ def test_watch_rediscovers_within_one_allowed_repo(world, network):
     data["$views"]["7"]["mergeStateStatus"] = "BEHIND"
     network.answer(data)
     run(world, network, "repos", "allow", GH)
+    cmd = argv("gw", "q", command, flag, value, "--repo", GH, "--json")
+    cmd[2] = (
+        "from worktrees import queued; import sys; "
+        "from types import SimpleNamespace; "
+        "queued.time = SimpleNamespace(sleep=lambda n: print(n, file=sys.stderr)); "
+        + cmd[2]
+    )
     proc = subprocess.run(
-        argv("gw", "q", "merge", "--watch", "1", "--repo", GH, "--json"),
+        cmd,
         env=network.env(XDG_STATE_HOME=str(world.root / "state")),
         cwd=world.repo,
         text=True,
@@ -429,6 +455,7 @@ def test_watch_rediscovers_within_one_allowed_repo(world, network):
         timeout=30,
     )
     assert proc.returncode == 1, (proc.stderr, proc.stdout)
+    assert proc.stderr.strip() == str(seconds)
     assert [
         [r["status"] for r in json.loads(line)["results"]]
         for line in proc.stdout.splitlines()
