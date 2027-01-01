@@ -349,7 +349,8 @@ in the `additionalContext` JSON with `jq`. The rules say how a session uses
 its worktree: one per repository, one branch at a time, another only where
 it has none or another session works in it, and the check it makes before
 editing and whenever changes appear: changes it did not make, or
-another process's lock, mean another session works there. Nothing locks a
+another process's lock, mean another session works there. They also say to sync
+and start each change from the latest head branch. Nothing locks a
 worktree for a session. A session keeps its worktrees without reporting
 them or offering to remove them. It removes one only when the user asks,
 by default only one it created, through `gw remove` from the main checkout.
