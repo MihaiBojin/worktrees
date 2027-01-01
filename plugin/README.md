@@ -28,7 +28,9 @@ the next with `gw branch create` or `git switch --create`, and ship several at o
 A hook in each client hands every session [these rules](session.md) when it
 starts. A session keeps one worktree per repository and works on one
 branch at a time in it, starting the next branch there even while the last
-one's pull request waits. It creates a worktree only in a repository where
+one's pull request waits. Each change starts from the latest head branch,
+after a `gw sync`, and the session reads again what changed there since it
+last looked. It creates a worktree only in a repository where
 it has none before its first change there, or when another session is
 working in its own: uncommitted changes it did not make, or another
 process's lock. In Claude Code it makes one with `EnterWorktree` or

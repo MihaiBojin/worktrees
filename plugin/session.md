@@ -14,6 +14,13 @@ The worktrees plugin hands every session these rules when it starts.
   fix it. A branch that builds on work not merged yet starts from it:
   `git switch --create NAME` while on that branch.
   `/worktrees:ship-it BRANCH ...` ships several, switching to each in turn.
+- Start each change from the latest head branch, without being asked. Just
+  before the first edit, run `gw sync`, then `gw branch create NAME`, also in
+  a worktree that was just created: a client can start one from an old
+  commit. When the head branch moved after this session read the code, for
+  example during a design discussion, read what changed, with
+  `git diff OLD NEW`, and correct the plan before editing. Only a branch
+  that builds on unmerged work starts elsewhere.
 - Stack dependent GitHub pull requests by default. Before rebasing a new
   branch, use `gw stack-link --base --json` to find its base. Open the pull
   request on that branch, then run `gw stack-link NUMBER --json` even when
