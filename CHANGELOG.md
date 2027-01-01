@@ -18,6 +18,12 @@ not in here, whatever it cost to build.
 A release closes with a `### Choices` section when a decision in it is worth
 the reader's time: what was chosen, and what the alternative failed to do.
 
+## 0.28.0 - 2027-01-01
+
+### Added
+
+The worktrees plugin now tells each session to sync and start every change from the latest head branch, and to read again what changed there since it last looked.
+
 ## 0.27.0 - 2026-12-31
 
 ### Changed
