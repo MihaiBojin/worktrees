@@ -18,6 +18,12 @@ not in here, whatever it cost to build.
 A release closes with a `### Choices` section when a decision in it is worth
 the reader's time: what was chosen, and what the alternative failed to do.
 
+## 0.29.0 - 2027-01-02
+
+### Added
+
+The worktrees plugin now tells each session to investigate, fix and ship every failing test, check or build that it finds, also one that is older than its change, and to record the decision.
+
 ## 0.28.0 - 2027-01-01
 
 ### Added
