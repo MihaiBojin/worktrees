@@ -30,7 +30,9 @@ starts. A session keeps one worktree per repository and works on one
 branch at a time in it, starting the next branch there even while the last
 one's pull request waits. Each change starts from the latest head branch,
 after a `gw sync`, and the session reads again what changed there since it
-last looked. It creates a worktree only in a repository where
+last looked. A failing test, check or build that the session finds gets its
+own pull request and a decision record, also when it is older than the
+session's change. It creates a worktree only in a repository where
 it has none before its first change there, or when another session is
 working in its own: uncommitted changes it did not make, or another
 process's lock. In Claude Code it makes one with `EnterWorktree` or
