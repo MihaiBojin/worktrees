@@ -18,6 +18,12 @@ not in here, whatever it cost to build.
 A release closes with a `### Choices` section when a decision in it is worth
 the reader's time: what was chosen, and what the alternative failed to do.
 
+## 0.29.1 - 2027-01-02
+
+### Fixed
+
+The worktrees plugin now tells each session to record why and how it fixed a failure before it commits the fix. With 0.29.0, Claude Code sessions fixed the failure but skipped the record.
+
 ## 0.29.0 - 2027-01-02
 
 ### Added
