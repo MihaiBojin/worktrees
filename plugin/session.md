@@ -38,9 +38,11 @@ The worktrees plugin hands every session these rules when it starts.
   is none, find the cause, fix it with a test that failed before, and ship
   the fix as a pull request of its own; a failure that your change caused is
   fixed in that change. Never skip or loosen the check.
-  Record the cause, the fix and what you decided against: in the decision
-  log when the session has one, such as the dialogue plugin's
-  `thread open`, `thread option` and `thread choose`, and else in the pull
+  Before you commit the fix, record its cause, the fix and what you decided
+  against. When the session has a decision log, such as the dialogue
+  plugin's, that is a command to run, although the choice is already made
+  and the reply shows no thread: `thread open`, `thread option` for each
+  choice, then `thread choose`. Without a log, write it in the pull
   request's description. Say in the record that you chose it, not the user.
   Ask only when the fix needs a choice that is the user's, such as removing
   a feature or deleting data, or a right that this session lacks.
