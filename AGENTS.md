@@ -350,7 +350,8 @@ its worktree: one per repository, one branch at a time, another only where
 it has none or another session works in it, and the check it makes before
 editing and whenever changes appear: changes it did not make, or
 another process's lock, mean another session works there. They also say to sync
-and start each change from the latest head branch. Nothing locks a
+and start each change from the latest head branch, and to fix, ship and
+record every failure found on the way without asking. Nothing locks a
 worktree for a session. A session keeps its worktrees without reporting
 them or offering to remove them. It removes one only when the user asks,
 by default only one it created, through `gw remove` from the main checkout.

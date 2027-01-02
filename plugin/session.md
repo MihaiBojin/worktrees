@@ -32,6 +32,18 @@ The worktrees plugin hands every session these rules when it starts.
   head branch instead. For an independent change with no follow-up, you
   can hand it to an authorized queue with `ship-it --queued`. Respect an
   explicit hold or request to finish the merge. Report pickup as unconfirmed.
+- Fix every failure you find while you work, such as a failing test, check or
+  build, without asking whether to, also when the head branch had it before
+  your change. Look for an open pull request that fixes it already. If there
+  is none, find the cause, fix it with a test that failed before, and ship
+  the fix as a pull request of its own; a failure that your change caused is
+  fixed in that change. Never skip or loosen the check.
+  Record the cause, the fix and what you decided against: in the decision
+  log when the session has one, such as the dialogue plugin's
+  `thread open`, `thread option` and `thread choose`, and else in the pull
+  request's description. Say in the record that you chose it, not the user.
+  Ask only when the fix needs a choice that is the user's, such as removing
+  a feature or deleting data, or a right that this session lacks.
 - Check that no other session is working here before editing, and again
   whenever changes appear that this session did not make. The worktree is
   in use when `git status --short` shows changes this session did not make
